@@ -28,20 +28,32 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # Full history and remote refs are needed to verify tag ancestry on origin/master and migration immutability.
+          fetch-depth: 0
           persist-credentials: false
 
-      - name: Verify version and tag
+      - name: Verify version, tag, ancestry, and migrations
         id: meta
         env:
           EVENT_NAME: ${{ github.event_name }}
           REF_NAME: ${{ github.ref_name }}
+          COMMIT_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
           if [ "$EVENT_NAME" = "push" ]; then
             node scripts/check-version.mjs --tag "$REF_NAME"
+            if ! git rev-parse --verify origin/master >/dev/null 2>&1; then
+              echo "::error::Could not resolve origin/master to verify release tag ancestry."
+              exit 1
+            fi
+            if ! git merge-base --is-ancestor "$COMMIT_SHA" origin/master; then
+              echo "::error::Tag $REF_NAME ($COMMIT_SHA) must point to a commit on origin/master."
+              exit 1
+            fi
           else
             node scripts/check-version.mjs
           fi
+          node scripts/check-migrations.mjs
           version=$(node -p "require('./package.json').version")
           tag="v${version}"
           notes="docs/release-notes/${tag}.md"
@@ -123,7 +135,7 @@ jobs:
       - name: Install cargo-about
         uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2.90.6
         with:
-          tool: cargo-about
+          tool: cargo-about@0.9.3
 
       - name: Generate third-party licenses
         run: |
@@ -134,11 +146,15 @@ jobs:
       - name: Build installers
         env:
           BUNDLES: ${{ matrix.bundles }}
-        run: pnpm tauri build --bundles "$BUNDLES"
+        run: pnpm tauri build --bundles "$BUNDLES" -- --locked
 
+      # Rename bundles without spaces before staging: GitHub Releases replaces
+      # spaces in uploaded asset filenames with '.', which would otherwise break
+      # `sha256sum -c SHA256SUMS`.
       - name: Stage release artifacts
         env:
           PLATFORM: ${{ matrix.platform }}
+          VERSION: ${{ needs.verify.outputs.version }}
         run: |
           set -euo pipefail
           shopt -s nullglob
@@ -146,22 +162,21 @@ jobs:
 
           if [ "$PLATFORM" = "windows-x64" ]; then
             files=(src-tauri/target/release/bundle/nsis/*.exe)
-            if [ "${#files[@]}" -eq 0 ]; then
-              echo "::error::No NSIS installer produced"
+            if [ "${#files[@]}" -ne 1 ]; then
+              echo "::error::Expected exactly 1 NSIS installer, found ${#files[@]}"
               exit 1
             fi
-            cp "${files[@]}" dist-artifacts/
+            cp "${files[0]}" "dist-artifacts/ChandelierUI_${VERSION}_x64-setup.exe"
           elif [ "$PLATFORM" = "linux-x64" ]; then
             debs=(src-tauri/target/release/bundle/deb/*.deb)
             rpms=(src-tauri/target/release/bundle/rpm/*.rpm)
-            if [ "${#debs[@]}" -eq 0 ] || [ "${#rpms[@]}" -eq 0 ]; then
-              echo "::error::Expected both .deb and .rpm packages"
+            if [ "${#debs[@]}" -ne 1 ] || [ "${#rpms[@]}" -ne 1 ]; then
+              echo "::error::Expected exactly 1 .deb and 1 .rpm package (found ${#debs[@]} .deb, ${#rpms[@]} .rpm)"
               exit 1
             fi
-            for deb in "${debs[@]}"; do
-              dpkg-deb -I "$deb"
-            done
-            cp "${debs[@]}" "${rpms[@]}" dist-artifacts/
+            dpkg-deb -I "${debs[0]}"
+            cp "${debs[0]}" "dist-artifacts/chandelier-ui_${VERSION}_amd64.deb"
+            cp "${rpms[0]}" "dist-artifacts/chandelier-ui-${VERSION}-1.x86_64.rpm"
             # Include one canonical copy of THIRD_PARTY_LICENSES.txt for the release assets.
             cp src-tauri/resources/THIRD_PARTY_LICENSES.txt dist-artifacts/THIRD_PARTY_LICENSES.txt
           else
@@ -215,6 +230,12 @@ jobs:
           fi
 
           mapfile -t files < <(find . -maxdepth 1 -type f ! -name SHA256SUMS -printf '%f\n' | LC_ALL=C sort)
+          for file in "${files[@]}"; do
+            if [[ "$file" =~ [[:space:]] ]]; then
+              echo "::error::Release asset filename must not contain whitespace: $file"
+              exit 1
+            fi
+          done
           sha256sum -- "${files[@]}" > SHA256SUMS
           sha256sum -c SHA256SUMS
           cat SHA256SUMS

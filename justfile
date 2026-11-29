@@ -14,7 +14,7 @@ dev *args:
     pnpm tauri dev {{ args }}
 
 # Build the desktop app and installers (Tauri also builds the frontend).
-build *args:
+build *args: licenses
     pnpm tauri build {{ args }}
 
 # Run only the frontend development server.

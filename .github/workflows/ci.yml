@@ -682,4 +682,4 @@ jobs:
           cache-bin: false
 
       - name: Build Tauri application (no bundle)
-        run: pnpm tauri build --no-bundle
+        run: pnpm tauri build --no-bundle -- --locked
