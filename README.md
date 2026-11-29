@@ -90,6 +90,7 @@ Updates are manual before v1.0.0: download and install a newer release over the 
 - **Node.js 26** — see `.nvmrc`
 - **pnpm** — the version pinned in `package.json` `"packageManager"`
 - **just** — task runner
+- **cargo-about** — required for `just build` and `just licenses` (generates bundled third-party license notices)
 - **Tauri system dependencies** for your OS — see [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/)
   - Linux: WebKitGTK and related packages
   - Windows: Microsoft C++ Build Tools and WebView2
@@ -107,6 +108,9 @@ rustup component add rustfmt --toolchain nightly
 
 # just (details: https://github.com/casey/just#packages)
 cargo install just
+
+# cargo-about (required for `just build` and `just licenses`)
+cargo install cargo-about --locked
 
 # pnpm (details: https://pnpm.io/installation)
 npx get-pnpm

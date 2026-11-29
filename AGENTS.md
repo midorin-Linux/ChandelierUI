@@ -19,6 +19,9 @@ rustup component add rustfmt --toolchain nightly
 # If Just is not installed (details: https://github.com/casey/just#packages)
 cargo install just
 
+# If cargo-about is not installed (required for `just build` and `just licenses`)
+cargo install cargo-about --locked
+
 # If pnpm is not installed (details: https://pnpm.io/installation)
 npx get-pnpm
 
@@ -50,7 +53,7 @@ just dev run
 | `just build --debug`        | Debug build                                   |
 | `just build --verbose`      | Output verbose logs                           |
 
-Normal release output goes to `src-tauri/target/release/`, and installers are under its `bundle/` directory.
+Normal release output goes to `src-tauri/target/release/`, and installers are under its `bundle/` directory. `just build` (including `--no-bundle` and `--debug`) runs `just licenses` first and requires `cargo-about`.
 
 ### Verification & Formatting
 
