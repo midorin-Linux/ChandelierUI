@@ -336,7 +336,6 @@ async function requestCompletion(
     id,
     started_at: startedAt,
     retry,
-    concurrency: 1,
     request: toAttemptRequest(requestPayload, settings.system_prompt, headId),
     context_length: contextLength,
     result: {

@@ -34,9 +34,6 @@ export function emptyMetrics(e2eMs: number): CompletionMetrics {
     tls_ms: null,
     output_tps: null,
     tpot_ms: null,
-    itl_mean_ms: null,
-    itl_max_ms: null,
-    itl_stddev_ms: null,
     chunk_interval_mean_ms: null,
     chunk_interval_max_ms: null,
     chunk_interval_stddev_ms: null,
@@ -51,9 +48,15 @@ export function emptyMetrics(e2eMs: number): CompletionMetrics {
   }
 }
 
-export function isFailed({
-  result: { error, metrics },
-}: CompletionAttempt): boolean {
+/** Stopped by the user. Attempts stored before `error_kind` existed cannot tell. */
+export function isCancelled({ result }: CompletionAttempt): boolean {
+  return result.error_kind === "cancelled"
+}
+
+/** A provider or network failure; a cancellation is not one. */
+export function isFailed(attempt: CompletionAttempt): boolean {
+  const { error, metrics } = attempt.result
+  if (isCancelled(attempt)) return false
   return (
     error !== null ||
     metrics.timed_out ||
@@ -85,8 +88,13 @@ export function summarizeAttempts(attempts: readonly CompletionAttempt[]) {
   let retries = 0
   let rateLimited = 0
   let serverErrors = 0
+  let cancelled = 0
   for (const attempt of attempts) {
     const { metrics } = attempt.result
+    if (isCancelled(attempt)) {
+      cancelled++
+      continue
+    }
     if (isFailed(attempt)) errors++
     if (metrics.timed_out) timeouts++
     if (attempt.retry) retries++
@@ -98,15 +106,18 @@ export function summarizeAttempts(attempts: readonly CompletionAttempt[]) {
     )
       serverErrors++
   }
+  // Rates leave cancellations out: the provider never got to finish them.
+  const count = attempts.length - cancelled
   return {
-    count: attempts.length,
+    count,
+    cancelled,
     errors,
     timeouts,
     retries,
     rateLimited,
     serverErrors,
-    errorRate: attempts.length ? (errors / attempts.length) * 100 : null,
-    timeoutRate: attempts.length ? (timeouts / attempts.length) * 100 : null,
+    errorRate: count ? (errors / count) * 100 : null,
+    timeoutRate: count ? (timeouts / count) * 100 : null,
   }
 }
 

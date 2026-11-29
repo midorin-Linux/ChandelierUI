@@ -31,11 +31,12 @@ import {
 import {
   contextUtilization,
   formatMetric,
+  isCancelled,
   isFailed,
   providerLocation,
   summarizeAttempts,
 } from "@/src/lib/analysis"
-import type { CompletionMetrics } from "@/src/types/analysis"
+import type { CompletionAttempt, CompletionMetrics } from "@/src/types/analysis"
 import {
   buildPayload,
   useActiveStream,
@@ -172,6 +173,11 @@ function formatTime(iso: string) {
   return Number.isNaN(date.getTime()) ? iso : date.toLocaleString()
 }
 
+function attemptStatus(attempt: CompletionAttempt) {
+  if (isCancelled(attempt)) return "Cancelled"
+  return isFailed(attempt) ? "Failed" : "Succeeded"
+}
+
 function Note({ children }: { children: ReactNode }) {
   return <p className="text-xs text-muted-foreground">{children}</p>
 }
@@ -241,7 +247,7 @@ export function Analysis() {
                     {attempts.map((attempt) => (
                       <SelectItem key={attempt.id} value={String(attempt.id)}>
                         #{attempt.id} · {formatTime(attempt.started_at)} ·{" "}
-                        {isFailed(attempt) ? "Failed" : "Succeeded"}
+                        {attemptStatus(attempt)}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -274,6 +280,14 @@ export function Analysis() {
                     value={formatMetric(metrics.total_tokens, "tokens", 0)}
                   />
                 </div>
+                {isCancelled(selected) && (
+                  <p
+                    role="status"
+                    className="rounded-md border px-3 py-2 text-sm"
+                  >
+                    Cancelled by you · not counted as an error
+                  </p>
+                )}
                 {isFailed(selected) && (
                   <p
                     role="status"
@@ -307,18 +321,7 @@ export function Analysis() {
                         ["Location", location.classification],
                         ["Endpoint path", location.endpoint],
                         ["Started at", formatTime(selected.started_at)],
-                        ["Temperature", "Provider default (not sent)"],
-                        ["max_tokens", "Provider default (not sent)"],
-                        ["Streaming transport", "true (SSE; usage requested)"],
                         ["Reasoning effort", selected.request.reasoning_effort],
-                        [
-                          "Input tokens (API usage)",
-                          formatMetric(metrics.input_tokens, "tokens", 0),
-                        ],
-                        [
-                          "Concurrency at start",
-                          formatMetric(selected.concurrency, "", 0),
-                        ],
                       ]}
                     />
                     <MetricSection
@@ -338,7 +341,7 @@ export function Analysis() {
                           selected.result.error_detail ?? "None",
                         ],
                         ["Timed out", metrics.timed_out ? "Yes" : "No"],
-                        ["Retry attempt", selected.retry ? "Yes" : "No"],
+                        ["Manual retry", selected.retry ? "Yes" : "No"],
                       ]}
                     />
                   </>
@@ -364,14 +367,23 @@ export function Analysis() {
                           "Observed decode window",
                           formatMetric(metrics.decode_ms, "ms"),
                         ],
-                        [
-                          "Server prefill",
-                          formatMetric(metrics.prefill_ms, "ms"),
-                        ],
-                        [
-                          "Server decode",
-                          formatMetric(metrics.server_decode_ms, "ms"),
-                        ],
+                        // Only llama.cpp-style servers report these.
+                        ...(metrics.prefill_ms !== null
+                          ? ([
+                              [
+                                "Server prefill",
+                                formatMetric(metrics.prefill_ms, "ms"),
+                              ],
+                            ] as const)
+                          : []),
+                        ...(metrics.server_decode_ms !== null
+                          ? ([
+                              [
+                                "Server decode",
+                                formatMetric(metrics.server_decode_ms, "ms"),
+                              ],
+                            ] as const)
+                          : []),
                         [
                           "Connection",
                           formatMetric(metrics.connection_ms, "ms"),
@@ -382,10 +394,9 @@ export function Analysis() {
                       ]}
                     />
                     <Note>
-                      Timings are backend monotonic measurements. Connection
-                      phases and server prefill/decode are unavailable when not
-                      exposed; TTFT is not a prefill measurement. The reply is
-                      shown as it streams in.
+                      Timings are backend monotonic measurements. Server
+                      prefill/decode appear only when the server reports them;
+                      TTFT is not a prefill measurement.
                     </Note>
                   </>
                 )}
@@ -404,18 +415,6 @@ export function Analysis() {
                           "Derived time per output token (TPOT)",
                           formatMetric(metrics.tpot_ms, "ms/token"),
                         ],
-                        [
-                          "True inter-token latency: mean",
-                          formatMetric(metrics.itl_mean_ms, "ms"),
-                        ],
-                        [
-                          "True inter-token latency: maximum",
-                          formatMetric(metrics.itl_max_ms, "ms"),
-                        ],
-                        [
-                          "True inter-token latency: standard deviation",
-                          formatMetric(metrics.itl_stddev_ms, "ms"),
-                        ],
                       ]}
                     />
                     <Note>
@@ -424,7 +423,7 @@ export function Analysis() {
                       content. TPOT divides that window by output tokens minus
                       one. Neither is an estimate from visible-text
                       tokenization. SSE chunks may contain multiple tokens, so
-                      they do not establish true per-token events or ITL.
+                      chunk intervals below are not per-token latency.
                     </Note>
                     <MetricSection
                       title="Received content-chunk intervals (not token latency)"
@@ -507,6 +506,7 @@ export function Analysis() {
                   title="Reliability — all completed attempts this session"
                   rows={[
                     ["Attempt count", formatMetric(summary.count, "", 0)],
+                    ["Cancelled", formatMetric(summary.cancelled, "", 0)],
                     ["Errors", formatMetric(summary.errors, "", 0)],
                     ["Error rate", formatMetric(summary.errorRate, "%")],
                     ["Timeouts", formatMetric(summary.timeouts, "", 0)],
@@ -523,9 +523,9 @@ export function Analysis() {
                   ]}
                 />
                 <Note>
-                  Rates use all completed attempts, including failures. Retry
-                  counts reflect explicit retry attempts; no automatic retries
-                  or fallback are performed.
+                  Rates use all completed attempts, including failures, but not
+                  ones you cancelled. Retries are the ones you started; no
+                  automatic retries or fallback are performed.
                 </Note>
               </TabsContent>
             </Tabs>

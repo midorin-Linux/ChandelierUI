@@ -30,7 +30,6 @@ export interface CompletionAttempt {
   id: number
   started_at: string
   retry: boolean
-  concurrency: number
   request: AttemptRequest
   context_length: number | null
   result: StoredCompletionResult

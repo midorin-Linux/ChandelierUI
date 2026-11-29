@@ -4,6 +4,7 @@ import {
   contextUtilization,
   emptyMetrics,
   formatMetric,
+  isFailed,
   providerLocation,
   summarizeAttempts,
   toAttemptRequest,
@@ -66,7 +67,6 @@ function attempt(
     id,
     started_at: "2026-11-15T00:00:00.000Z",
     retry,
-    concurrency: 1,
     context_length: null,
     request: {
       base_url: "http://localhost:8000/v1",
@@ -121,6 +121,22 @@ test("summarizeAttempts", () => {
   assert(
     summarizeAttempts([attempt(1, 600, "Error")]).serverErrors === 0,
     "Only 500–599 count as 5xx"
+  )
+})
+
+test("cancelled attempts are neither errors nor counted in rates", () => {
+  const cancelled: CompletionAttempt = {
+    ...attempt(2, null, "Cancelled"),
+    result: {
+      ...attempt(2, null, "Cancelled").result,
+      error_kind: "cancelled",
+    },
+  }
+  assert(!isFailed(cancelled), "A cancellation is not a failure")
+  const summary = summarizeAttempts([attempt(1, 500, "Error"), cancelled])
+  assert(
+    summary.count === 1 && summary.cancelled === 1 && summary.errorRate === 100,
+    "Cancellations are counted apart and left out of rates"
   )
 })
 
