@@ -69,6 +69,10 @@ Normal release output goes to `src-tauri/target/release/`, and installers are un
 
 `just fmt` and `just fmt-check` require nightly rustfmt. `just deny` requires `cargo install cargo-deny` separately, as well as network access to the advisory DB.
 
+## Data Compatibility
+
+Starting with v0.1.0, do not edit, rename, or delete any SQLite migration file under `src-tauri/migrations/` that has already been published in a release (`v*` tag). Always make database schema changes by adding a new migration file.
+
 ## PR & Commit Conventions
 
 Write in English.
