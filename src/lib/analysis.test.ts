@@ -8,6 +8,7 @@ import {
   providerLocation,
   summarizeAttempts,
   toAttemptRequest,
+  vsMedian,
 } from "./analysis.ts"
 import { pathToRoot } from "./sessionTree.ts"
 import type { CompletionAttempt, CompletionMetrics } from "../types/analysis.ts"
@@ -18,10 +19,23 @@ test("formatMetric", () => {
   assert(formatMetric(null) === "Unavailable", "Null must remain unavailable")
   assert(formatMetric(0) === "0", "Numeric zero must remain visible")
   assert(formatMetric(0, "ms") === "0 ms", "Zero timing must retain its unit")
+  assert(formatMetric(999, "ms") === "999 ms", "Short timings stay in ms")
+  assert(formatMetric(2400, "ms") === "2.4 s", "Long timings read in seconds")
   assert(
     formatMetric(Number.NaN) === "Unavailable",
     "Non-finite values must remain unavailable"
   )
+})
+
+test("vsMedian", () => {
+  assert(vsMedian(150, [100, 100]) === 50, "Above the median is positive")
+  assert(
+    vsMedian(50, [100, 300, 50, 100]) === -50,
+    "Even counts average the middle"
+  )
+  assert(vsMedian(100, [100]) === null, "One other value is too few")
+  assert(vsMedian(null, [1, 2]) === null, "Unknown values do not compare")
+  assert(vsMedian(5, [0, 0]) === null, "A zero median does not divide")
 })
 
 test("contextUtilization", () => {

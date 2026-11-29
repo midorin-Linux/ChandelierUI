@@ -70,6 +70,9 @@ export function formatMetric(
   digits = 2
 ): string {
   if (value === null || !Number.isFinite(value)) return "Unavailable"
+  // Long timings read better in seconds.
+  if (unit === "ms" && Math.abs(value) >= 1000)
+    return `${(value / 1000).toLocaleString(undefined, { maximumFractionDigits: 2 })} s`
   return `${value.toLocaleString(undefined, { maximumFractionDigits: digits })}${unit ? ` ${unit}` : ""}`
 }
 
@@ -143,4 +146,22 @@ export function providerLocation(baseUrl: string) {
       endpoint: "Unavailable",
     }
   }
+}
+
+/**
+ * How `value` compares with the median of `others`, in percent (+ is larger).
+ * Null with fewer than two values to compare against or a zero median.
+ */
+export function vsMedian(
+  value: number | null,
+  others: readonly (number | null)[]
+): number | null {
+  const sorted = others
+    .filter((v): v is number => v !== null && Number.isFinite(v))
+    .sort((a, b) => a - b)
+  if (value === null || sorted.length < 2) return null
+  const mid = sorted.length >> 1
+  const median =
+    sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2
+  return median > 0 ? ((value - median) / median) * 100 : null
 }
