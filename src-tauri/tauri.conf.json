@@ -26,13 +26,38 @@
   },
   "bundle": {
     "active": true,
-    "targets": "all",
+    "targets": ["nsis", "deb", "rpm"],
+    "publisher": "Project Automata",
+    "copyright": "Copyright (c) 2026 Project Automata",
+    "category": "DeveloperTool",
+    "shortDescription": "Desktop AI chat client for OpenAI-compatible APIs",
+    "longDescription": "Chandelier UI is a lightweight desktop AI chat client built on Tauri 2.0 for local LLM servers and hosted OpenAI-compatible APIs, with branching conversations, SQLite persistence, OS keyring API key storage, and inference analytics.",
+    "homepage": "https://suwako.me",
+    "license": "Apache-2.0",
+    "licenseFile": "../LICENSE",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "resources": {
+      "resources/": ""
+    },
+    "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper",
+        "silent": true
+      },
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    },
+    "linux": {
+      "rpm": {
+        "depends": ["webkit2gtk4.1", "gtk3", "dbus-libs"]
+      }
+    }
   }
 }
