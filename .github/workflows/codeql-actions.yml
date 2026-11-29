@@ -1,7 +1,10 @@
 name: "CodeQL (Actions)"
 
-# Split from codeql.yml so it only runs when GitHub Actions configuration changes.
-# The weekly schedule still re-analyzes master with updated query packs.
+# Split from codeql.yml so pushes to master only re-run it when GitHub Actions
+# configuration changes. The weekly schedule still re-analyzes master with
+# updated query packs.
+# Pull requests are never path-filtered: a PR without this analysis cannot be
+# compared with master's, and code scanning warns "configuration not found".
 on:
   push:
     branches: ["master"]
@@ -9,8 +12,6 @@ on:
       - ".github/**"
   pull_request:
     branches: ["master"]
-    paths:
-      - ".github/**"
   schedule:
     - cron: "25 10 * * 0"
 

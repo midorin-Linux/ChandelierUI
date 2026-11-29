@@ -1,9 +1,10 @@
 name: "CodeQL (Rust)"
 
-# Split from codeql.yml so it can be path-filtered: the Rust analysis takes
-# 4-7 minutes and is the slowest check, so it only runs when Rust code or
-# Cargo inputs change. The weekly schedule still re-analyzes master with
-# updated query packs.
+# Split from codeql.yml so pushes to master can be path-filtered: the Rust
+# analysis takes 4-7 minutes and is the slowest check. The weekly schedule
+# still re-analyzes master with updated query packs.
+# Pull requests are never path-filtered: a PR without this analysis cannot be
+# compared with master's, and code scanning warns "configuration not found".
 on:
   push:
     branches: ["master"]
@@ -15,12 +16,6 @@ on:
       - ".github/workflows/codeql-rust.yml"
   pull_request:
     branches: ["master"]
-    paths:
-      - "src-tauri/**/*.rs"
-      - "src-tauri/Cargo.toml"
-      - "src-tauri/Cargo.lock"
-      - "src-tauri/migrations/**"
-      - ".github/workflows/codeql-rust.yml"
   schedule:
     - cron: "25 10 * * 0"
 
