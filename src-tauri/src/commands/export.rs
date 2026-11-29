@@ -12,6 +12,8 @@ use crate::error::Error;
 pub enum ExportFormat {
     Csv,
     Json,
+    /// A chat transcript.
+    Md,
 }
 
 impl ExportFormat {
@@ -19,6 +21,14 @@ impl ExportFormat {
         match self {
             Self::Csv => "csv",
             Self::Json => "json",
+            Self::Md => "md",
+        }
+    }
+
+    fn file_prefix(self) -> &'static str {
+        match self {
+            Self::Csv | Self::Json => "chandelier-analysis",
+            Self::Md => "chandelier-chat",
         }
     }
 }
@@ -41,7 +51,8 @@ pub async fn export_analysis(
         .duration_since(UNIX_EPOCH)
         .map_or(0, |elapsed| elapsed.as_millis());
     let path = dir.join(format!(
-        "chandelier-analysis-{stamp}.{}",
+        "{}-{stamp}.{}",
+        format.file_prefix(),
         format.extension()
     ));
     let file = tokio::fs::OpenOptions::new()

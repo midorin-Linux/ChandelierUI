@@ -48,7 +48,7 @@ import {
   type ModelPrice,
 } from "@/src/lib/analysis"
 import { setModelPrice, useSettingsStore } from "@/src/stores/settings"
-import { exportAnalysis, type ExportFormat } from "@/src/lib/api"
+import { exportFile, type ExportFormat } from "@/src/lib/api"
 import { errorHint } from "@/src/lib/errorHint"
 import { errorMessage } from "@/src/lib/utils"
 import type { CompletionAttempt } from "@/src/types/analysis"
@@ -421,7 +421,7 @@ async function runExport(
   attempts: readonly CompletionAttempt[]
 ) {
   try {
-    const path = await exportAnalysis(
+    const path = await exportFile(
       format,
       format === "csv"
         ? attemptsToCsv(attempts)

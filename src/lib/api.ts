@@ -122,7 +122,7 @@ export async function deleteApiKey(providerId: string) {
 export type { ExportFormat } from "@/src/bindings"
 
 /** Saves to the Downloads folder and shows the file; resolves to its path. */
-export function exportAnalysis(format: ExportFormat, contents: string) {
+export function exportFile(format: ExportFormat, contents: string) {
   requireDesktop("Exporting")
   return call(commands.exportAnalysis(format, contents))
 }

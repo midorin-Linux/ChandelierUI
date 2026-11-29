@@ -132,7 +132,9 @@ export type CompletionMetrics_Serialize = {
 
 export type ErrorKind = "database" | "notFound" | "invalidInput" | "keyring" | "preset" | "network" | "timeout" | "cancelled" | "httpStatus" | "invalidResponse" | "providerError" | "channel" | "opener" | "export";
 
-export type ExportFormat = "csv" | "json";
+export type ExportFormat = "csv" | "json" | 
+/**  A chat transcript. */
+"md";
 
 /**  The wire shape of `Error`; its sources (`sqlx::Error`, ...) are not `Serialize`. */
 export type IpcError = {
