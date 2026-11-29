@@ -41,6 +41,8 @@ pub enum Error {
     ResourceMissing(&'static str),
     #[error("{0}")]
     OpenFailed(&'static str),
+    #[error("{0}")]
+    ExportFailed(&'static str),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Type)]
@@ -59,6 +61,7 @@ pub enum ErrorKind {
     ProviderError,
     Channel,
     Opener,
+    Export,
 }
 
 impl Error {
@@ -81,6 +84,7 @@ impl Error {
             Self::ProviderReported(_) => ErrorKind::ProviderError,
             Self::Channel => ErrorKind::Channel,
             Self::OpenFailed(_) => ErrorKind::Opener,
+            Self::ExportFailed(_) => ErrorKind::Export,
         }
     }
 

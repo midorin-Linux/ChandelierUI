@@ -117,6 +117,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::sessions::delete_session,
             commands::sessions::append_attempt,
             commands::licenses::reveal_third_party_licenses,
+            commands::export::export_analysis,
         ])
         // Commands reject with this (see `error::Error`); typed bindings don't name it.
         .typ::<error::IpcError>()

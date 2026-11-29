@@ -1,4 +1,5 @@
 mod client;
+pub mod export;
 pub mod licenses;
 mod metrics;
 mod providers;

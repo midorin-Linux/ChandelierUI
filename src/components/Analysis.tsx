@@ -1,6 +1,6 @@
 import { useState } from "react"
 import type { ReactNode } from "react"
-import { ChartColumnIcon, CopyIcon, InfoIcon } from "lucide-react"
+import { ChartColumnIcon, DownloadIcon, InfoIcon } from "lucide-react"
 import { Button } from "@/src/components/ui/button"
 import { Progress } from "@/src/components/ui/progress"
 import {
@@ -48,7 +48,9 @@ import {
   type ModelPrice,
 } from "@/src/lib/analysis"
 import { setModelPrice, useSettingsStore } from "@/src/stores/settings"
+import { exportAnalysis, type ExportFormat } from "@/src/lib/api"
 import { errorHint } from "@/src/lib/errorHint"
+import { errorMessage } from "@/src/lib/utils"
 import type { CompletionAttempt } from "@/src/types/analysis"
 import {
   buildPayload,
@@ -414,12 +416,22 @@ function PriceInputs({ model }: { model: string }) {
   )
 }
 
-async function copyExport(text: string, what: string) {
+async function runExport(
+  format: ExportFormat,
+  attempts: readonly CompletionAttempt[]
+) {
   try {
-    await navigator.clipboard.writeText(text)
-    toast.success(`Copied ${what} to the clipboard`)
-  } catch {
-    toast.error(`Could not copy ${what}`)
+    const path = await exportAnalysis(
+      format,
+      format === "csv"
+        ? attemptsToCsv(attempts)
+        : JSON.stringify(attempts, null, 2)
+    )
+    toast.success(`Exported ${format.toUpperCase()}`, { description: path })
+  } catch (cause) {
+    toast.error(`Could not export ${format.toUpperCase()}`, {
+      description: errorMessage(cause),
+    })
   }
 }
 
@@ -742,11 +754,7 @@ function AttemptDetails({
             segments={[
               ["Input", freshInput, "bg-sky-500"],
               ["Cached input", metrics.cached_tokens, "bg-cyan-300"],
-              [
-                reasoningEstimated ? "Reasoning (estimated)" : "Reasoning",
-                reasoningTokens,
-                "bg-amber-500",
-              ],
+              ["Reasoning", reasoningTokens, "bg-amber-500"],
               ["Answer", answerTokens, "bg-emerald-500"],
             ]}
           />
@@ -761,7 +769,7 @@ function AttemptDetails({
               [
                 "Reasoning tokens",
                 reasoningEstimated
-                  ? `≥ ${formatMetric(reasoningTokens, "tokens", 0)} (estimated from stream chunks; not reported by the provider)`
+                  ? `≥ ${formatMetric(reasoningTokens, "tokens", 0)}`
                   : formatMetric(reasoningTokens, "tokens", 0),
               ],
               [
@@ -794,8 +802,9 @@ function AttemptDetails({
           <ContextBar percent={utilization} />
           <Note>
             Usage is API-reported, not locally estimated. Missing values are
-            unavailable, not zero. Context utilization requires a known model
-            maximum.
+            unavailable, not zero. When the provider does not report reasoning
+            tokens, “≥” marks a lower bound counted from the stream. Context
+            utilization requires a known model maximum.
           </Note>
           <MetricSection
             title="Estimated cost"
@@ -947,22 +956,18 @@ export function Analysis() {
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() =>
-                      void copyExport(attemptsToCsv(attempts), "CSV")
-                    }
+                    onClick={() => void runExport("csv", attempts)}
                   >
-                    <CopyIcon />
-                    Copy all attempts as CSV
+                    <DownloadIcon />
+                    Export CSV
                   </Button>
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() =>
-                      void copyExport(JSON.stringify(attempts, null, 2), "JSON")
-                    }
+                    onClick={() => void runExport("json", attempts)}
                   >
-                    <CopyIcon />
-                    Copy as JSON
+                    <DownloadIcon />
+                    Export JSON
                   </Button>
                 </div>
               </div>
