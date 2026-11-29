@@ -1,4 +1,5 @@
 import { create } from "zustand"
+import type { ModelPrice } from "@/src/lib/analysis"
 import { settingsWriter, storage } from "@/src/lib/api"
 import { migrate } from "@/src/lib/providerPresets"
 import {
@@ -15,6 +16,21 @@ const SETTING_DEFAULT_EFFORT = "session.default_effort"
 const SETTING_DEFAULT_MODEL = "session.default_model"
 const SETTING_DEFAULT_PROMPT = "session.default_system_prompt"
 const SETTING_TIMEOUT = "chat.timeout_secs" // read by the backend
+const SETTING_MODEL_PRICES = "analysis.model_prices"
+
+const isPrice = (value: unknown): value is number =>
+  typeof value === "number" && Number.isFinite(value) && value >= 0
+
+/** Keeps only well-formed `{ model: { input, output } }` entries. */
+function readPrices(value: unknown): Record<string, ModelPrice> {
+  if (typeof value !== "object" || value === null) return {}
+  return Object.fromEntries(
+    Object.entries(value).filter(
+      (entry): entry is [string, ModelPrice] =>
+        isPrice(entry[1]?.input) && isPrice(entry[1]?.output)
+    )
+  )
+}
 
 // Keep in step with the backend's default and accepted range.
 export const DEFAULT_TIMEOUT_SECS = 120
@@ -33,6 +49,8 @@ interface SettingsState {
   timeoutSecs: number
   /** The session to reopen on launch. */
   lastSessionId: string | null
+  /** User-entered USD per 1M tokens, by model ID, for cost estimates. */
+  modelPrices: Record<string, ModelPrice>
 }
 
 /** The single source of truth for persisted settings. Actions below update it and save. */
@@ -42,6 +60,7 @@ export const useSettingsStore = create<SettingsState>(() => ({
   defaults: { providerId: null, effort: "off", model: "", systemPrompt: "" },
   timeoutSecs: DEFAULT_TIMEOUT_SECS,
   lastSessionId: null,
+  modelPrices: {},
 }))
 
 const set = useSettingsStore.setState
@@ -78,6 +97,7 @@ export function loadSettings() {
           ? saved[SETTING_TIMEOUT]
           : DEFAULT_TIMEOUT_SECS,
         lastSessionId: str(saved[SETTING_LAST_SESSION]) || null,
+        modelPrices: readPrices(saved[SETTING_MODEL_PRICES]),
       })
       // A migrated legacy URL gets its generated id saved right away,
       // because the API key is stored under that id.
@@ -114,6 +134,15 @@ export function setDefaults(patch: Partial<SessionDefaults>) {
 export function setTimeoutSecs(timeoutSecs: number) {
   set({ timeoutSecs })
   settingsWriter.setDebounced(SETTING_TIMEOUT, timeoutSecs)
+}
+
+/** `null` forgets the model's price. Typed digit by digit, so saved once typing pauses. */
+export function setModelPrice(model: string, price: ModelPrice | null) {
+  const modelPrices = { ...get().modelPrices }
+  if (price) modelPrices[model] = price
+  else delete modelPrices[model]
+  set({ modelPrices })
+  settingsWriter.setDebounced(SETTING_MODEL_PRICES, modelPrices)
 }
 
 export function setLastSessionId(id: string | null) {

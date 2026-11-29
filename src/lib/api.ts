@@ -1,5 +1,5 @@
 import { Channel, isTauri } from "@tauri-apps/api/core"
-import { commands, type Value } from "@/src/bindings"
+import { commands, type ExportFormat, type Value } from "@/src/bindings"
 import { createMemoryStorage } from "@/src/lib/memoryStorage"
 import { createSettingsWriter } from "@/src/lib/settingsWriter"
 import type { CompletionDelta, ProviderChatRequest } from "@/src/types/chat"
@@ -117,6 +117,14 @@ export async function setApiKey(providerId: string, key: string) {
 /** No-op in the browser preview, which has no keyring to delete from. */
 export async function deleteApiKey(providerId: string) {
   if (desktop) await call(commands.deleteApiKey(providerId))
+}
+
+export type { ExportFormat } from "@/src/bindings"
+
+/** Saves to the Downloads folder and shows the file; resolves to its path. */
+export function exportAnalysis(format: ExportFormat, contents: string) {
+  requireDesktop("Exporting")
+  return call(commands.exportAnalysis(format, contents))
 }
 
 export async function revealThirdPartyLicenses() {

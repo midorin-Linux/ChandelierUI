@@ -264,6 +264,9 @@ impl CompletionStream {
                 self.intervals.record(elapsed_ms);
                 self.text.push_str(content);
                 self.reasoning.push_str(reasoning);
+                if !reasoning.is_empty() {
+                    *self.metrics.reasoning_chunks.get_or_insert(0) += 1;
+                }
                 on_event(CompletionDelta {
                     content: content.into(),
                     reasoning: reasoning.into(),

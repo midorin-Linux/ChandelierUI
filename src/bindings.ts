@@ -26,6 +26,12 @@ export const commands = {
 	appendAttempt: (sessionId: string, attempt: Value, options?: InvokeOptions) => __TAURI_INVOKE<null>("append_attempt", { sessionId, attempt }, options),
 	/**  Reveals the bundled third-party licenses file in the system file manager. */
 	revealThirdPartyLicenses: (options?: InvokeOptions) => __TAURI_INVOKE<null>("reveal_third_party_licenses", undefined, options),
+	/**
+	 *  Saves `contents` as a new file in the Downloads folder and shows it in the file
+	 *  manager. The backend picks the path, so the webview cannot write anywhere else.
+	 *  Returns the saved file's path.
+	 */
+	exportAnalysis: (format: ExportFormat, contents: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("export_analysis", { format, contents }, options),
 };
 
 /* Types */
@@ -75,9 +81,6 @@ export type CompletionMetrics_Deserialize = {
 	tls_ms?: number | null,
 	output_tps?: number | null,
 	tpot_ms?: number | null,
-	itl_mean_ms?: number | null,
-	itl_max_ms?: number | null,
-	itl_stddev_ms?: number | null,
 	chunk_interval_mean_ms?: number | null,
 	chunk_interval_max_ms?: number | null,
 	chunk_interval_stddev_ms?: number | null,
@@ -86,6 +89,11 @@ export type CompletionMetrics_Deserialize = {
 	total_tokens?: number | null,
 	cached_tokens?: number | null,
 	reasoning_tokens?: number | null,
+	/**
+	 *  Stream chunks that carried reasoning text: a lower bound on reasoning tokens
+	 *  for providers that do not report `reasoning_tokens`. `None` without reasoning.
+	 */
+	reasoning_chunks?: number | null,
 	http_status?: number | null,
 	finish_reason?: string | null,
 	timed_out: boolean,
@@ -104,9 +112,6 @@ export type CompletionMetrics_Serialize = {
 	tls_ms: number | null,
 	output_tps: number | null,
 	tpot_ms: number | null,
-	itl_mean_ms: number | null,
-	itl_max_ms: number | null,
-	itl_stddev_ms: number | null,
 	chunk_interval_mean_ms: number | null,
 	chunk_interval_max_ms: number | null,
 	chunk_interval_stddev_ms: number | null,
@@ -115,12 +120,19 @@ export type CompletionMetrics_Serialize = {
 	total_tokens: number | null,
 	cached_tokens: number | null,
 	reasoning_tokens: number | null,
+	/**
+	 *  Stream chunks that carried reasoning text: a lower bound on reasoning tokens
+	 *  for providers that do not report `reasoning_tokens`. `None` without reasoning.
+	 */
+	reasoning_chunks: number | null,
 	http_status: number | null,
 	finish_reason: string | null,
 	timed_out: boolean,
 };
 
-export type ErrorKind = "database" | "notFound" | "invalidInput" | "keyring" | "preset" | "network" | "timeout" | "cancelled" | "httpStatus" | "invalidResponse" | "providerError" | "channel" | "opener";
+export type ErrorKind = "database" | "notFound" | "invalidInput" | "keyring" | "preset" | "network" | "timeout" | "cancelled" | "httpStatus" | "invalidResponse" | "providerError" | "channel" | "opener" | "export";
+
+export type ExportFormat = "csv" | "json";
 
 /**  The wire shape of `Error`; its sources (`sqlx::Error`, ...) are not `Serialize`. */
 export type IpcError = {

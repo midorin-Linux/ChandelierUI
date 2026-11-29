@@ -18,9 +18,6 @@ pub struct CompletionMetrics {
     pub(super) tls_ms: Option<f64>,
     pub(super) output_tps: Option<f64>,
     pub(super) tpot_ms: Option<f64>,
-    pub(super) itl_mean_ms: Option<f64>,
-    pub(super) itl_max_ms: Option<f64>,
-    pub(super) itl_stddev_ms: Option<f64>,
     pub(super) chunk_interval_mean_ms: Option<f64>,
     pub(super) chunk_interval_max_ms: Option<f64>,
     pub(super) chunk_interval_stddev_ms: Option<f64>,
@@ -29,6 +26,9 @@ pub struct CompletionMetrics {
     pub(super) total_tokens: Option<u64>,
     pub(super) cached_tokens: Option<u64>,
     pub(super) reasoning_tokens: Option<u64>,
+    /// Stream chunks that carried reasoning text: a lower bound on reasoning tokens
+    /// for providers that do not report `reasoning_tokens`. `None` without reasoning.
+    pub(super) reasoning_chunks: Option<u64>,
     pub(super) http_status: Option<u16>,
     pub(super) finish_reason: Option<String>,
     pub(super) timed_out: bool,

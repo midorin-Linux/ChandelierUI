@@ -223,6 +223,8 @@ fn streams_fragmented_reasoning_and_counts_each_event_once() {
     assert_eq!(stream.metrics.ttft_ms, Some(10.0));
     assert_eq!(stream.intervals.count, 1);
     assert_eq!(stream.intervals.mean, 20.0);
+    // Both reasoning chunks count, whichever field carried them; content-only ones do not.
+    assert_eq!(stream.metrics.reasoning_chunks, Some(2));
     assert!(stream.validate().is_ok());
     let reply = stream.finish(50.0, None).message.unwrap();
     assert_eq!(reply.reasoning, "Réason");
@@ -495,13 +497,7 @@ async fn measures_delayed_fragmented_sse_and_provider_usage() {
             "{name}"
         );
     }
-    for name in [
-        "dns_ms",
-        "tls_ms",
-        "itl_mean_ms",
-        "itl_max_ms",
-        "itl_stddev_ms",
-    ] {
+    for name in ["dns_ms", "tls_ms"] {
         assert!(serialized[name].is_null(), "{name}");
     }
     let request = task.await.unwrap();
@@ -654,7 +650,6 @@ fn derives_tpot_without_inventing_token_counts_or_itl() {
                     .filter(|count| *count > 0 && end_ms > 10.0)
                     .map(|count| count as f64 * 1000.0 / (end_ms - 10.0))
             );
-            assert_eq!(metrics.itl_mean_ms, None);
         }
     }
     let mut intervals = ChunkIntervals::default();
