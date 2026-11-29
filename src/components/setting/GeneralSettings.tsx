@@ -1,5 +1,6 @@
-import { useState } from "react"
-import { ChevronsUpDownIcon, RotateCcwIcon } from "lucide-react"
+import { useEffect, useState } from "react"
+import { getVersion } from "@tauri-apps/api/app"
+import { ChevronsUpDownIcon, FolderOpenIcon, RotateCcwIcon } from "lucide-react"
 import { EffortPicker } from "@/src/components/EffortPicker"
 import { ModelBrowser } from "@/src/components/ModelBrowser"
 import { useTheme } from "@/src/components/ThemeProvider"
@@ -32,7 +33,9 @@ import {
 } from "@/src/components/ui/popover"
 import { Tabs, TabsList, TabsTrigger } from "@/src/components/ui/tabs"
 import { Textarea } from "@/src/components/ui/textarea"
+import { desktop, revealThirdPartyLicenses } from "@/src/lib/api"
 import { providerModelsView } from "@/src/lib/models"
+import { errorMessage } from "@/src/lib/utils"
 import { presetLabel } from "@/src/stores/chat"
 import { useModelsStore } from "@/src/stores/models"
 import {
@@ -119,7 +122,73 @@ export function GeneralSettings() {
       <Section title="Advanced">
         <TimeoutField />
       </Section>
+
+      <AboutSection />
     </div>
+  )
+}
+
+function AboutSection() {
+  const [version, setVersion] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    if (!desktop) return
+    let active = true
+    void getVersion()
+      .then((value) => {
+        if (active) setVersion(value)
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [])
+
+  async function showLicenses() {
+    setError(null)
+    setBusy(true)
+    try {
+      await revealThirdPartyLicenses()
+    } catch (cause) {
+      setError(errorMessage(cause))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Section title="About">
+      <Field orientation="horizontal">
+        <FieldContent>
+          <FieldTitle>Chandelier UI</FieldTitle>
+          <FieldDescription>
+            {version ? `Version ${version} · ` : ""}Apache-2.0 License
+          </FieldDescription>
+        </FieldContent>
+      </Field>
+      <Field
+        orientation="horizontal"
+        data-invalid={error !== null || undefined}
+      >
+        <FieldContent>
+          <FieldTitle>Third-party licenses</FieldTitle>
+          <FieldDescription>
+            Open-source notices for libraries bundled with Chandelier UI.
+          </FieldDescription>
+          {error && <FieldError>{error}</FieldError>}
+        </FieldContent>
+        <Button
+          variant="outline"
+          disabled={!desktop || busy}
+          onClick={() => void showLicenses()}
+        >
+          <FolderOpenIcon />
+          Show file
+        </Button>
+      </Field>
+    </Section>
   )
 }
 

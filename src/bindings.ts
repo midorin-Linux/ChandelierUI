@@ -24,6 +24,8 @@ export const commands = {
 	renameSession: (id: string, title: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("rename_session", { id, title }, options),
 	deleteSession: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_session", { id }, options),
 	appendAttempt: (sessionId: string, attempt: Value, options?: InvokeOptions) => __TAURI_INVOKE<null>("append_attempt", { sessionId, attempt }, options),
+	/**  Reveals the bundled third-party licenses file in the system file manager. */
+	revealThirdPartyLicenses: (options?: InvokeOptions) => __TAURI_INVOKE<null>("reveal_third_party_licenses", undefined, options),
 };
 
 /* Types */
@@ -118,7 +120,7 @@ export type CompletionMetrics_Serialize = {
 	timed_out: boolean,
 };
 
-export type ErrorKind = "database" | "notFound" | "invalidInput" | "keyring" | "preset" | "network" | "timeout" | "cancelled" | "httpStatus" | "invalidResponse" | "providerError" | "channel";
+export type ErrorKind = "database" | "notFound" | "invalidInput" | "keyring" | "preset" | "network" | "timeout" | "cancelled" | "httpStatus" | "invalidResponse" | "providerError" | "channel" | "opener";
 
 /**  The wire shape of `Error`; its sources (`sqlx::Error`, ...) are not `Serialize`. */
 export type IpcError = {

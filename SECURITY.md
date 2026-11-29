@@ -2,8 +2,11 @@
 
 ## Supported Versions
 
-Chandelier UI is under active development and has no stable release yet.
-Security fixes are applied to the latest code on the `master` branch only.
+| Version | Supported          |
+| ------- | ------------------ |
+| 0.1.x   | :white_check_mark: |
+
+Security fixes are applied to the latest `0.1.x` release and the `master` branch.
 
 ## Reporting a Vulnerability
 

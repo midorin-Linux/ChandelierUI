@@ -14,7 +14,7 @@ dev *args:
     pnpm tauri dev {{ args }}
 
 # Build the desktop app and installers (Tauri also builds the frontend).
-build *args:
+build *args: licenses
     pnpm tauri build {{ args }}
 
 # Run only the frontend development server.
@@ -72,5 +72,17 @@ clippy:
 deny:
     cargo deny --manifest-path src-tauri/Cargo.toml check
 
+# Verify that package.json, Cargo.toml, and tauri.conf.json declare the same version.
+version-check *args:
+    node scripts/check-version.mjs {{ args }}
+
+# Verify that SQLite migrations shipped in the latest v* tag are unchanged.
+migrations-check:
+    node scripts/check-migrations.mjs
+
+# Generate bundled third-party license notices (requires cargo-about).
+licenses *args:
+    node scripts/generate-licenses.mjs {{ args }}
+
 # Run static checks without modifying files.
-check: typecheck lint fmt-check rust-check
+check: typecheck lint fmt-check version-check rust-check
