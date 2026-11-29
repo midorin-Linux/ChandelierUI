@@ -403,8 +403,40 @@ async fn rejects_provider_errors_and_invalid_replies() {
             ErrorKind::InvalidResponse
         };
         assert_eq!(result.error_kind, Some(kind));
+        // What the provider said is kept apart from `error`, in the detail.
+        let detail = result.error_detail.unwrap();
+        assert!(detail.starts_with(&format!("HTTP status: {}", &status[..3])));
+        if body.contains("secret") {
+            assert!(detail.contains("secret"), "{detail}");
+        }
         task.await.unwrap();
     }
+}
+
+#[tokio::test]
+async fn details_a_reply_that_ends_while_reasoning() {
+    let body = event(serde_json::json!({"reasoning_content":"Hmm"}), Some("stop"));
+    let (base, task) = server("200 OK", &body).await;
+    let result = complete(&http_client().unwrap(), payload(base, "off"), |_| Ok(())).await;
+    let detail = result.error_detail.unwrap();
+    assert!(
+        detail.contains("finish_reason: stop\ncontent: 0 chars, reasoning: 3 chars"),
+        "{detail}"
+    );
+    task.await.unwrap();
+}
+
+#[test]
+fn redacts_the_api_key_and_bounds_the_detail() {
+    let mut stream = CompletionStream::default();
+    stream.note(&format!("bad key sk-test {}", "é".repeat(5000)));
+    stream.redact_cause(Some(" sk-test "));
+    let detail = stream
+        .finish(0.0, Some(Error::Network("failed")))
+        .error_detail
+        .unwrap();
+    assert!(detail.starts_with("bad key [redacted] "));
+    assert_eq!(detail.chars().count(), 4001);
 }
 
 #[tokio::test]

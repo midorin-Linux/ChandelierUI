@@ -9,12 +9,12 @@ export type {
 
 /**
  * What is stored of a completion: the reply itself lives in the session tree.
- * Attempts stored before `error_kind` existed lack it.
+ * Attempts stored before `error_kind` or `error_detail` existed lack them.
  */
 export type StoredCompletionResult = Omit<
   MeasuredCompletion,
-  "message" | "error_kind"
-> & { error_kind?: ErrorKind | null }
+  "message" | "error_kind" | "error_detail"
+> & { error_kind?: ErrorKind | null; error_detail?: string | null }
 
 /** The request sent = system_prompt + pathToRoot(head_message_id). */
 export interface AttemptRequest {

@@ -49,7 +49,11 @@ interface ChatState {
   /** The session a request error belongs to; null for errors shown anywhere. */
   errorSessionId: string | null
   /** Why a request failed, for a specific hint; null for other errors. */
-  errorCause: { kind: ErrorKind | null; status: number | null } | null
+  errorCause: {
+    kind: ErrorKind | null
+    status: number | null
+    detail: string | null
+  } | null
   /** A send is running, from the first save to the stored attempt. One at a time. */
   sending: boolean
   /** A session is being opened, started or deleted. */
@@ -251,12 +255,13 @@ async function requestCompletion(
   const fail = (
     message: string,
     kind: ErrorKind | null,
-    status: number | null = null
+    status: number | null = null,
+    detail: string | null = null
   ) =>
     useChatStore.setState({
       error: message,
       errorSessionId: sessionId,
-      errorCause: { kind, status },
+      errorCause: { kind, status, detail },
     })
   const requestPayload = buildPayload(history, context, settings)
   const startedAt = new Date().toISOString()
@@ -286,7 +291,12 @@ async function requestCompletion(
       dispatchStream({ type: "delta", attemptId: id, delta, reasoningMs })
     })
     if (result.error)
-      fail(result.error, result.error_kind, result.metrics.http_status)
+      fail(
+        result.error,
+        result.error_kind,
+        result.metrics.http_status,
+        result.error_detail
+      )
     else if (result.message) {
       reply = {
         id: crypto.randomUUID(),
@@ -309,6 +319,7 @@ async function requestCompletion(
       message: null,
       error: message,
       error_kind: cause instanceof ApiError ? cause.kind : null,
+      error_detail: null,
       metrics: emptyMetrics(performance.now() - started),
     }
   } finally {
@@ -331,6 +342,7 @@ async function requestCompletion(
     result: {
       error: result.error,
       error_kind: result.error_kind,
+      error_detail: result.error_detail,
       metrics: result.metrics,
     },
   })

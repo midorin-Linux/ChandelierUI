@@ -74,6 +74,10 @@ pub async fn chat_completion(
             finish_reason = metrics.finish_reason,
             error_kind = ?kind,
             error = completion.error,
+            output_tokens = metrics.output_tokens,
+            reasoning_tokens = metrics.reasoning_tokens,
+            content_chars = completion.message.as_ref().map(|m| m.content.chars().count()),
+            reasoning_chars = completion.message.as_ref().map(|m| m.reasoning.chars().count()),
             "chat completion failed"
         ),
     }

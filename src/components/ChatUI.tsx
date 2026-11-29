@@ -377,6 +377,14 @@ function ListFooter({ context }: { context?: ListContext }) {
           <p className="text-sm text-muted-foreground">
             Your messages are kept. {hint.hint}
           </p>
+          {cause?.detail && (
+            <details className="text-sm text-muted-foreground">
+              <summary className="cursor-pointer">Details</summary>
+              <pre className="mt-2 max-h-60 overflow-y-auto font-mono text-xs wrap-break-word whitespace-pre-wrap">
+                {cause.detail}
+              </pre>
+            </details>
+          )}
           {!canSend && (
             <p role="status" className="text-sm text-muted-foreground">
               Open Provider settings and select a model to enable Retry.
