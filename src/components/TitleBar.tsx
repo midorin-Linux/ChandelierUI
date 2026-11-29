@@ -1,25 +1,24 @@
 import { useEffect, useState, type ReactNode } from "react"
+import {
+  CopyIcon,
+  MinusIcon,
+  SquareIcon,
+  XIcon,
+  type LucideIcon,
+} from "lucide-react"
 import { desktop } from "@/src/lib/api"
 import { getCurrentWindow } from "@tauri-apps/api/window"
 import { cn } from "@/src/lib/utils"
 import { useSession } from "@/src/stores/chat"
 
-// Segoe Fluent Icons caption glyphs, as used by the native Windows 11 title bar.
-const GLYPH = {
-  minimize: "",
-  maximize: "",
-  restore: "",
-  close: "",
-}
-
 function CaptionButton({
   label,
-  glyph,
+  icon: Icon,
   onClick,
   close,
 }: {
   label: string
-  glyph: string
+  icon: LucideIcon
   onClick: () => void
   close?: boolean
 }) {
@@ -30,13 +29,13 @@ function CaptionButton({
       tabIndex={-1}
       onClick={onClick}
       className={cn(
-        "inline-flex h-full w-[46px] items-center justify-center bg-transparent font-[Segoe_Fluent_Icons,Segoe_MDL2_Assets] text-[10px] text-foreground",
+        "inline-flex h-full w-[46px] items-center justify-center bg-transparent text-foreground",
         close
           ? "hover:bg-[#c42b1c] hover:text-white active:bg-[#c42b1c]/90"
           : "hover:bg-foreground/10 active:bg-foreground/5"
       )}
     >
-      {glyph}
+      <Icon className="size-3.5" strokeWidth={1.5} />
     </button>
   )
 }
@@ -78,18 +77,18 @@ export function TitleBar({ children }: { children?: ReactNode }) {
           <>
             <CaptionButton
               label="Minimize"
-              glyph={GLYPH.minimize}
+              icon={MinusIcon}
               onClick={() => void getCurrentWindow().minimize()}
             />
             <CaptionButton
               label={maximized ? "Restore" : "Maximize"}
-              glyph={maximized ? GLYPH.restore : GLYPH.maximize}
+              icon={maximized ? CopyIcon : SquareIcon}
               onClick={() => void getCurrentWindow().toggleMaximize()}
             />
             <CaptionButton
               close
               label="Close"
-              glyph={GLYPH.close}
+              icon={XIcon}
               onClick={() => void getCurrentWindow().close()}
             />
           </>
