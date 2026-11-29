@@ -223,6 +223,8 @@ fn streams_fragmented_reasoning_and_counts_each_event_once() {
     assert_eq!(stream.metrics.ttft_ms, Some(10.0));
     assert_eq!(stream.intervals.count, 1);
     assert_eq!(stream.intervals.mean, 20.0);
+    // Both reasoning chunks count, whichever field carried them; content-only ones do not.
+    assert_eq!(stream.metrics.reasoning_chunks, Some(2));
     assert!(stream.validate().is_ok());
     let reply = stream.finish(50.0, None).message.unwrap();
     assert_eq!(reply.reasoning, "Réason");

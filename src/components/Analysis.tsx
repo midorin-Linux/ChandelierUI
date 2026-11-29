@@ -489,10 +489,13 @@ function AttemptDetails({
   const compare = (pick: (m: typeof metrics) => number | null) =>
     isFailed(selected) ? null : vsMedian(pick(metrics), peers.map(pick))
   const failed = isFailed(selected)
-  const answerTokens = minus(
-    metrics.output_tokens,
-    metrics.reasoning_tokens ?? 0
-  )
+  // Providers that do not report reasoning tokens get a lower bound from the
+  // stream: each chunk with reasoning holds at least one token. Older attempts lack it.
+  const reasoningEstimated =
+    metrics.reasoning_tokens === null && metrics.reasoning_chunks != null
+  const reasoningTokens =
+    metrics.reasoning_tokens ?? metrics.reasoning_chunks ?? null
+  const answerTokens = minus(metrics.output_tokens, reasoningTokens ?? 0)
   const freshInput = minus(metrics.input_tokens, metrics.cached_tokens ?? 0)
   const cacheHitRate =
     metrics.cached_tokens !== null &&
@@ -739,7 +742,11 @@ function AttemptDetails({
             segments={[
               ["Input", freshInput, "bg-sky-500"],
               ["Cached input", metrics.cached_tokens, "bg-cyan-300"],
-              ["Reasoning", metrics.reasoning_tokens, "bg-amber-500"],
+              [
+                reasoningEstimated ? "Reasoning (estimated)" : "Reasoning",
+                reasoningTokens,
+                "bg-amber-500",
+              ],
               ["Answer", answerTokens, "bg-emerald-500"],
             ]}
           />
@@ -753,11 +760,15 @@ function AttemptDetails({
               ],
               [
                 "Reasoning tokens",
-                formatMetric(metrics.reasoning_tokens, "tokens", 0),
+                reasoningEstimated
+                  ? `≥ ${formatMetric(reasoningTokens, "tokens", 0)} (estimated from stream chunks; not reported by the provider)`
+                  : formatMetric(reasoningTokens, "tokens", 0),
               ],
               [
                 "Answer tokens (output − reasoning)",
-                formatMetric(answerTokens, "tokens", 0),
+                reasoningEstimated
+                  ? `≤ ${formatMetric(answerTokens, "tokens", 0)}`
+                  : formatMetric(answerTokens, "tokens", 0),
               ],
               ["Total tokens", formatMetric(metrics.total_tokens, "tokens", 0)],
               [

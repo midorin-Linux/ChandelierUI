@@ -83,6 +83,11 @@ export type CompletionMetrics_Deserialize = {
 	total_tokens?: number | null,
 	cached_tokens?: number | null,
 	reasoning_tokens?: number | null,
+	/**
+	 *  Stream chunks that carried reasoning text: a lower bound on reasoning tokens
+	 *  for providers that do not report `reasoning_tokens`. `None` without reasoning.
+	 */
+	reasoning_chunks?: number | null,
 	http_status?: number | null,
 	finish_reason?: string | null,
 	timed_out: boolean,
@@ -109,6 +114,11 @@ export type CompletionMetrics_Serialize = {
 	total_tokens: number | null,
 	cached_tokens: number | null,
 	reasoning_tokens: number | null,
+	/**
+	 *  Stream chunks that carried reasoning text: a lower bound on reasoning tokens
+	 *  for providers that do not report `reasoning_tokens`. `None` without reasoning.
+	 */
+	reasoning_chunks: number | null,
 	http_status: number | null,
 	finish_reason: string | null,
 	timed_out: boolean,

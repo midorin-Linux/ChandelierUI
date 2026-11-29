@@ -42,6 +42,7 @@ export function emptyMetrics(e2eMs: number): CompletionMetrics {
     total_tokens: null,
     cached_tokens: null,
     reasoning_tokens: null,
+    reasoning_chunks: null,
     http_status: null,
     finish_reason: null,
     timed_out: false,
