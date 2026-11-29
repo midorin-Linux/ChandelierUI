@@ -28,6 +28,7 @@ use crate::error::Error;
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 const CHUNK_TIMEOUT: Duration = Duration::from_secs(120);
+const MAX_ERROR_BODY_BYTES: usize = 64 * 1024;
 
 pub struct HttpClient {
     models: Client,
@@ -171,17 +172,28 @@ fn build_chat_request(
 async fn send_http1<S>(
     stream: S,
     request: http::Request<Full<Bytes>>,
-) -> Result<http::Response<hyper::body::Incoming>, ()>
+) -> Result<http::Response<hyper::body::Incoming>, String>
 where
     S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + Send + 'static,
 {
     let (mut sender, conn) = hyper::client::conn::http1::handshake(TokioIo::new(stream))
         .await
-        .map_err(|_| ())?;
+        .map_err(|error| format!("HTTP handshake: {}", error_chain(&error)))?;
     tokio::spawn(async move {
         let _ = conn.await;
     });
-    sender.send_request(request).await.map_err(|_| ())
+    sender
+        .send_request(request)
+        .await
+        .map_err(|error| format!("HTTP request: {}", error_chain(&error)))
+}
+
+/// An error with its sources, since hyper's own text rarely names the cause.
+fn error_chain(error: &dyn std::error::Error) -> String {
+    std::iter::successors(Some(error), |error| error.source())
+        .map(ToString::to_string)
+        .collect::<Vec<_>>()
+        .join(": ")
 }
 
 enum StreamConn {
@@ -193,9 +205,12 @@ async fn connect_stream(
     url: &Url,
     tls: &Arc<rustls::ClientConfig>,
     metrics: &mut CompletionMetrics,
-) -> Result<StreamConn, ()> {
-    let port = url.port_or_known_default().ok_or(())?;
-    let host_str = url.host_str().ok_or(())?.trim_matches(['[', ']']);
+) -> Result<StreamConn, String> {
+    let port = url.port_or_known_default().ok_or("The URL has no port.")?;
+    let host_str = url
+        .host_str()
+        .ok_or("The URL has no host.")?
+        .trim_matches(['[', ']']);
     let conn_started = Instant::now();
     let (addrs, ip_host) = match host_str.parse::<IpAddr>() {
         Ok(ip) => (vec![SocketAddr::from((ip, port))], Some(ip)),
@@ -203,10 +218,10 @@ async fn connect_stream(
             let dns_started = Instant::now();
             let resolved: Vec<SocketAddr> = tokio::net::lookup_host((host_str, port))
                 .await
-                .map_err(|_| ())?
+                .map_err(|error| format!("DNS lookup of {host_str}: {error}"))?
                 .collect();
             if resolved.is_empty() {
-                return Err(());
+                return Err(format!("DNS lookup of {host_str} returned no address."));
             }
             metrics.dns_ms = Some(dns_started.elapsed().as_secs_f64() * 1000.0);
             (resolved, None)
@@ -214,25 +229,30 @@ async fn connect_stream(
     };
     let tcp_started = Instant::now();
     let mut tcp = None;
+    let mut failures = Vec::new();
     for addr in addrs {
-        if let Ok(stream) = TcpStream::connect(addr).await {
-            let _ = stream.set_nodelay(true);
-            tcp = Some(stream);
-            break;
+        match TcpStream::connect(addr).await {
+            Ok(stream) => {
+                let _ = stream.set_nodelay(true);
+                tcp = Some(stream);
+                break;
+            }
+            Err(error) => failures.push(format!("TCP connect to {addr}: {error}")),
         }
     }
-    let tcp = tcp.ok_or(())?;
+    let tcp = tcp.ok_or_else(|| failures.join("\n"))?;
     metrics.tcp_ms = Some(tcp_started.elapsed().as_secs_f64() * 1000.0);
     if url.scheme() == "https" {
         let server_name = match ip_host {
             Some(ip) => ServerName::IpAddress(ip.into()),
-            None => ServerName::try_from(host_str.to_owned()).map_err(|_| ())?,
+            None => ServerName::try_from(host_str.to_owned())
+                .map_err(|error| format!("TLS server name {host_str}: {error}"))?,
         };
         let tls_started = Instant::now();
         let tls_stream = TlsConnector::from(tls.clone())
             .connect(server_name, tcp)
             .await
-            .map_err(|_| ())?;
+            .map_err(|error| format!("TLS handshake: {}", error_chain(&error)))?;
         metrics.tls_ms = Some(tls_started.elapsed().as_secs_f64() * 1000.0);
         metrics.connection_ms = Some(conn_started.elapsed().as_secs_f64() * 1000.0);
         Ok(StreamConn::Tls(Box::new(tls_stream)))
@@ -318,7 +338,8 @@ pub(super) async fn complete_cancellable(
             connect_stream(&url, &client.tls, &mut stream.metrics),
         ) => match res {
             Ok(Ok(conn)) => conn,
-            Ok(Err(())) => {
+            Ok(Err(cause)) => {
+                stream.note(&cause);
                 return stream.finish(
                     started.elapsed().as_secs_f64() * 1000.0,
                     Some(Error::Network("Could not reach the chat provider.")),
@@ -326,6 +347,7 @@ pub(super) async fn complete_cancellable(
             }
             Err(_) => {
                 stream.metrics.timed_out = true;
+                stream.note(&format!("No connection within {:?}.", client.connect_timeout));
                 return stream.finish(
                     started.elapsed().as_secs_f64() * 1000.0,
                     Some(Error::Timeout("Chat connection timed out.")),
@@ -349,7 +371,8 @@ pub(super) async fn complete_cancellable(
         }
         res = timeout(chunk_timeout, send_fut) => match res {
             Ok(Ok(response)) => response,
-            Ok(Err(())) => {
+            Ok(Err(cause)) => {
+                stream.note(&cause);
                 return stream.finish(
                     started.elapsed().as_secs_f64() * 1000.0,
                     Some(Error::Network("Could not reach the chat provider.")),
@@ -357,6 +380,7 @@ pub(super) async fn complete_cancellable(
             }
             Err(_) => {
                 stream.metrics.timed_out = true;
+                stream.note(&format!("No response within {chunk_timeout:?}."));
                 return stream.finish(
                     started.elapsed().as_secs_f64() * 1000.0,
                     Some(Error::Timeout("Chat request timed out.")),
@@ -368,6 +392,7 @@ pub(super) async fn complete_cancellable(
     stream.metrics.http_status = Some(status.as_u16());
     let mut body = response.into_body();
     let mut decoder = SseDecoder::default();
+    let mut error_body = Vec::new();
     let (e2e_ms, error) = loop {
         tokio::select! {
             biased;
@@ -388,6 +413,9 @@ pub(super) async fn complete_cancellable(
                     let elapsed_ms = started.elapsed().as_secs_f64() * 1000.0;
                     stream.metrics.ttfb_ms.get_or_insert(elapsed_ms);
                     if !status.is_success() {
+                        if error_body.len() < MAX_ERROR_BODY_BYTES {
+                            error_body.extend_from_slice(bytes);
+                        }
                         continue;
                     }
                     match decoder.feed(bytes, |data| stream.event(data, elapsed_ms, &mut on_event)) {
@@ -399,7 +427,15 @@ pub(super) async fn complete_cancellable(
                 Ok(None) => {
                     let elapsed_ms = started.elapsed().as_secs_f64() * 1000.0;
                     let error = if status.is_success() {
-                        decoder.finish().and_then(|()| stream.validate()).err()
+                        let ended = decoder.finish();
+                        if ended.is_err() {
+                            let partial = [&decoder.data[..], &decoder.line[..]].concat();
+                            stream.note(&format!(
+                                "Unfinished event: {}",
+                                String::from_utf8_lossy(&partial)
+                            ));
+                        }
+                        ended.and_then(|()| stream.validate()).err()
                     } else {
                         Some(Error::HttpStatus(format!(
                             "Chat provider returned HTTP {}.",
@@ -408,7 +444,8 @@ pub(super) async fn complete_cancellable(
                     };
                     break (elapsed_ms, error);
                 }
-                Ok(Some(Err(_))) => {
+                Ok(Some(Err(cause))) => {
+                    stream.note(&error_chain(&cause));
                     let message = "Could not read the chat response body.";
                     break (
                         started.elapsed().as_secs_f64() * 1000.0,
@@ -424,6 +461,7 @@ pub(super) async fn complete_cancellable(
                 }
                 Err(_) => {
                     stream.metrics.timed_out = true;
+                    stream.note(&format!("No data for {chunk_timeout:?}."));
                     let message = "Chat response body timed out.";
                     break (
                         started.elapsed().as_secs_f64() * 1000.0,
@@ -440,6 +478,8 @@ pub(super) async fn complete_cancellable(
             }
         }
     };
+    stream.note(&String::from_utf8_lossy(&error_body));
+    stream.redact_cause(payload.provider.api_key.as_deref());
     stream.finish(e2e_ms, error)
 }
 

@@ -147,6 +147,11 @@ export type MeasuredCompletion_Deserialize = {
 	error?: string | null,
 	/**  What kind of failure `error` is; set exactly when `error` is. */
 	error_kind?: ErrorKind | null,
+	/**
+	 *  Stream statistics and the provider's own words or the underlying cause of
+	 *  `error`. May quote provider text, so it is stored and shown, never logged.
+	 */
+	error_detail?: string | null,
 	metrics: CompletionMetrics_Deserialize,
 };
 
@@ -155,6 +160,11 @@ export type MeasuredCompletion_Serialize = {
 	error: string | null,
 	/**  What kind of failure `error` is; set exactly when `error` is. */
 	error_kind: ErrorKind | null,
+	/**
+	 *  Stream statistics and the provider's own words or the underlying cause of
+	 *  `error`. May quote provider text, so it is stored and shown, never logged.
+	 */
+	error_detail: string | null,
 	metrics: CompletionMetrics_Serialize,
 };
 

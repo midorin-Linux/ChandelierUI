@@ -58,7 +58,9 @@ function MetricSection({
         {rows.map(([label, value]) => (
           <div key={label} className="min-w-0">
             <dt className="text-xs text-muted-foreground">{label}</dt>
-            <dd className="break-words text-sm tabular-nums">{value}</dd>
+            <dd className="break-words whitespace-pre-wrap text-sm tabular-nums">
+              {value}
+            </dd>
           </div>
         ))}
       </dl>
@@ -331,6 +333,10 @@ export function Analysis() {
                           metrics.finish_reason ?? "Unavailable",
                         ],
                         ["Error", selected.result.error ?? "None"],
+                        [
+                          "Error detail",
+                          selected.result.error_detail ?? "None",
+                        ],
                         ["Timed out", metrics.timed_out ? "Yes" : "No"],
                         ["Retry attempt", selected.retry ? "Yes" : "No"],
                       ]}

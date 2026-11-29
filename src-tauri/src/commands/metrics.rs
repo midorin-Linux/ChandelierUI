@@ -40,6 +40,9 @@ pub struct MeasuredCompletion {
     pub(super) error: Option<String>,
     /// What kind of failure `error` is; set exactly when `error` is.
     pub(super) error_kind: Option<ErrorKind>,
+    /// Stream statistics and the provider's own words or the underlying cause of
+    /// `error`. May quote provider text, so it is stored and shown, never logged.
+    pub(super) error_detail: Option<String>,
     pub(super) metrics: CompletionMetrics,
 }
 

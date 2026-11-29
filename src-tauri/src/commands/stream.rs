@@ -6,7 +6,9 @@ use super::{
     metrics::{ChunkIntervals, CompletionMetrics, MeasuredCompletion},
     types::{CompletionDelta, Message, Role},
 };
-use crate::error::Error;
+use crate::error::{Error, ErrorKind};
+
+const MAX_CAUSE_CHARS: usize = 4000;
 
 #[derive(Deserialize)]
 struct StreamEvent<'a> {
@@ -77,6 +79,7 @@ struct Delta<'a> {
     reasoning: Option<StreamText<'a>>,
     #[serde(borrow)]
     refusal: Option<StreamText<'a>>,
+    tool_calls: Option<Vec<serde::de::IgnoredAny>>,
 }
 
 #[derive(Deserialize)]
@@ -110,10 +113,49 @@ pub(super) struct CompletionStream {
     pub(super) reasoning: String,
     pub(super) metrics: CompletionMetrics,
     pub(super) intervals: ChunkIntervals,
+    pub(super) tool_calls: bool,
+    /// The provider's text or the underlying cause of a failure, for `error_detail`.
+    pub(super) cause: String,
 }
 
 impl CompletionStream {
+    pub(super) fn note(&mut self, text: &str) {
+        if !text.trim().is_empty() {
+            if !self.cause.is_empty() {
+                self.cause.push('\n');
+            }
+            self.cause.push_str(text.trim());
+        }
+    }
+
+    /// Removes the API key a provider may echo back, then bounds the length.
+    pub(super) fn redact_cause(&mut self, api_key: Option<&str>) {
+        if let Some(key) = api_key.map(str::trim).filter(|key| !key.is_empty()) {
+            self.cause = self.cause.replace(key, "[redacted]");
+        }
+        if let Some((end, _)) = self.cause.char_indices().nth(MAX_CAUSE_CHARS) {
+            self.cause.truncate(end);
+            self.cause.push('…');
+        }
+    }
+
     pub(super) fn event(
+        &mut self,
+        data: &[u8],
+        elapsed_ms: f64,
+        on_event: &mut impl FnMut(CompletionDelta) -> Result<(), Error>,
+    ) -> Result<bool, Error> {
+        let result = self.parse(data, elapsed_ms, on_event);
+        if result
+            .as_ref()
+            .is_err_and(|error| !matches!(error, Error::Channel))
+        {
+            self.note(&format!("Event: {}", String::from_utf8_lossy(data)));
+        }
+        result
+    }
+
+    fn parse(
         &mut self,
         data: &[u8],
         elapsed_ms: f64,
@@ -122,7 +164,8 @@ impl CompletionStream {
         if data == b"[DONE]" {
             return Ok(true);
         }
-        let event: StreamEvent<'_> = serde_json::from_slice(data).map_err(|_| {
+        let event: StreamEvent<'_> = serde_json::from_slice(data).map_err(|cause| {
+            self.note(&cause.to_string());
             Error::InvalidResponse("Chat provider returned an invalid JSON stream event.")
         })?;
         if event.error.is_some() {
@@ -171,6 +214,11 @@ impl CompletionStream {
             }
         }
         if let Some(choice) = choice {
+            self.tool_calls |= choice
+                .delta
+                .tool_calls
+                .as_ref()
+                .is_some_and(|calls| !calls.is_empty());
             if choice.index != 0 {
                 return Err(Error::InvalidResponse(
                     "Chat provider returned an unexpected choice index.",
@@ -290,7 +338,13 @@ impl CompletionStream {
                     .sqrt(),
             );
         }
+        let error_detail = error
+            .as_ref()
+            .filter(|error| error.kind() != ErrorKind::Cancelled)
+            .map(|_| self.detail())
+            .filter(|detail| !detail.is_empty());
         MeasuredCompletion {
+            error_detail,
             message: (!self.text.is_empty() || !self.reasoning.is_empty()).then_some(Message {
                 role: Role::Assistant,
                 content: self.text,
@@ -300,5 +354,30 @@ impl CompletionStream {
             error: error.map(|error| error.to_string()),
             metrics: self.metrics,
         }
+    }
+
+    fn detail(&self) -> String {
+        let metrics = &self.metrics;
+        let mut lines = Vec::new();
+        if let Some(status) = metrics.http_status {
+            lines.push(format!("HTTP status: {status}"));
+            if (200 .. 300).contains(&status) {
+                let count = |value: Option<u64>| value.map_or("unknown".into(), |n| n.to_string());
+                lines.push(format!(
+                    "finish_reason: {}\ncontent: {} chars, reasoning: {} chars, tool calls: {}\ntokens: input {}, output {}, reasoning {}",
+                    metrics.finish_reason.as_deref().unwrap_or("none"),
+                    self.text.chars().count(),
+                    self.reasoning.chars().count(),
+                    if self.tool_calls { "yes" } else { "no" },
+                    count(metrics.input_tokens),
+                    count(metrics.output_tokens),
+                    count(metrics.reasoning_tokens),
+                ));
+            }
+        }
+        if !self.cause.is_empty() {
+            lines.push(self.cause.clone());
+        }
+        lines.join("\n")
     }
 }
