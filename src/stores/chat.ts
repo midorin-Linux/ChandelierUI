@@ -5,8 +5,10 @@ import {
   cancelChat,
   chatCompletion,
   deleteApiKey,
+  exportFile,
   storage,
 } from "@/src/lib/api"
+import { chatToMarkdown } from "@/src/lib/chatMarkdown"
 import { emptyMetrics, toAttemptRequest } from "@/src/lib/analysis"
 import {
   completionStream,
@@ -39,7 +41,11 @@ import type {
   ProviderPreset,
   SessionDefaults,
 } from "@/src/types/chat"
-import type { MessageNode, SessionData } from "@/src/types/session"
+import type {
+  MessageNode,
+  SessionData,
+  SessionSummary,
+} from "@/src/types/session"
 
 interface ChatState {
   stream: CompletionStream
@@ -523,6 +529,16 @@ export function deleteSession(id: string) {
 }
 export const renameSession = (id: string, title: string) =>
   void session.rename(id, title)
+
+/** Saves the session's current branch as Markdown; the active one includes unsaved edits. */
+export async function exportSessionMarkdown(summary: SessionSummary) {
+  const state = session.store.getState()
+  const data =
+    summary.id === state.activeId
+      ? state.data
+      : (await storage.loadSession(summary.id)).data
+  return exportFile("md", chatToMarkdown(summary.title, data))
+}
 
 export const setEffort = (effort: SessionData["reasoning_effort"]) =>
   session.edit({ reasoning_effort: effort })

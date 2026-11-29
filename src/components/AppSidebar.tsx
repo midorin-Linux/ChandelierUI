@@ -1,5 +1,6 @@
 import { useState } from "react"
 import {
+  FileDownIcon,
   LoaderCircleIcon,
   MoreHorizontalIcon,
   PencilIcon,
@@ -33,9 +34,10 @@ import {
   SidebarTrigger,
 } from "@/src/components/ui/sidebar"
 import { groupSessions } from "@/src/lib/sessionGroups"
-import { isSubmitEnter } from "@/src/lib/utils"
+import { errorMessage, isSubmitEnter } from "@/src/lib/utils"
 import {
   deleteSession as onDelete,
+  exportSessionMarkdown,
   newSession as onNew,
   openSession as onSelect,
   renameSession as onRename,
@@ -83,6 +85,17 @@ export function AppSidebar({ onOpenSettings }: { onOpenSettings: () => void }) {
       onDismiss: settle,
       onAutoClose: settle,
     })
+  }
+
+  async function exportMarkdown(session: SessionSummary) {
+    try {
+      const path = await exportSessionMarkdown(session)
+      toast.success("Exported Markdown", { description: path })
+    } catch (cause) {
+      toast.error("Could not export Markdown", {
+        description: errorMessage(cause),
+      })
+    }
   }
 
   function finishRename(id: string, title: string) {
@@ -195,6 +208,12 @@ export function AppSidebar({ onOpenSettings }: { onOpenSettings: () => void }) {
                               <PencilIcon />
                               Rename
                               <DropdownMenuShortcut>F2</DropdownMenuShortcut>
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              onSelect={() => void exportMarkdown(session)}
+                            >
+                              <FileDownIcon />
+                              Export Markdown
                             </DropdownMenuItem>
                             <DropdownMenuItem
                               disabled={disabled || session.id === streamingId}
