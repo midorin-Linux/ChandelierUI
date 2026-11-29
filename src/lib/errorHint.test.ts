@@ -13,6 +13,8 @@ test("the HTTP status decides before the error kind", () => {
 test("without a status the kind is used", () => {
   assert.match(errorHint("network", null).hint, /reach the provider/)
   assert.equal(errorHint("timeout", null).settings, "general")
+  assert.equal(errorHint("keyring", null).settings, "provider")
+  assert.match(errorHint("keyring", null).hint, /Secret Service/)
   assert.equal(errorHint("cancelled", null).settings, null)
   assert.match(errorHint(null, null).hint, /Check the local server/)
 })

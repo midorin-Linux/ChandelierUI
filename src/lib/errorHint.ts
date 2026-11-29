@@ -49,7 +49,7 @@ export function errorHint(
       }
     case "keyring":
       return {
-        hint: "The API key couldn't be read from the system keyring.",
+        hint: "The API key couldn't be read from the system keyring. Check that your system keyring (on Linux, a Secret Service such as GNOME Keyring or KWallet) is running and unlocked.",
         settings: "provider",
       }
     case "cancelled":

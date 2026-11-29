@@ -26,3 +26,6 @@ dist-ssr
 # Working directory
 src-old
 src-tauri-old
+
+# Generated release notices
+THIRD_PARTY_LICENSES.txt

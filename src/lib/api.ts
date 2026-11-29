@@ -118,3 +118,8 @@ export async function setApiKey(providerId: string, key: string) {
 export async function deleteApiKey(providerId: string) {
   if (desktop) await call(commands.deleteApiKey(providerId))
 }
+
+export async function revealThirdPartyLicenses() {
+  requireDesktop("Viewing bundled licenses")
+  await call(commands.revealThirdPartyLicenses())
+}
