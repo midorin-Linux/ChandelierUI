@@ -1,6 +1,6 @@
 import { useState } from "react"
 import type { ReactNode } from "react"
-import { ChartColumnIcon, InfoIcon } from "lucide-react"
+import { ChartColumnIcon, CopyIcon, InfoIcon } from "lucide-react"
 import { Button } from "@/src/components/ui/button"
 import { Progress } from "@/src/components/ui/progress"
 import {
@@ -28,15 +28,26 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/src/components/ui/tooltip"
+import { toast } from "sonner"
+import { Input } from "@/src/components/ui/input"
 import {
+  attemptCost,
+  attemptsToCsv,
+  charsPerSecond,
   contextUtilization,
+  formatCost,
   formatMetric,
   isCancelled,
   isFailed,
+  longestPause,
+  modelStats,
   providerLocation,
+  readingMultiple,
   summarizeAttempts,
   vsMedian,
+  type ModelPrice,
 } from "@/src/lib/analysis"
+import { setModelPrice, useSettingsStore } from "@/src/stores/settings"
 import { errorHint } from "@/src/lib/errorHint"
 import type { CompletionAttempt } from "@/src/types/analysis"
 import {
@@ -147,6 +158,7 @@ function Kpi({
   digits,
   delta = null,
   higherIsBetter = false,
+  caption,
 }: {
   label: string
   help: string
@@ -156,6 +168,7 @@ function Kpi({
   /** Percent versus the usual value for this model. */
   delta?: number | null
   higherIsBetter?: boolean
+  caption?: string
 }) {
   let comparison: ReactNode = null
   if (delta !== null) {
@@ -201,8 +214,213 @@ function Kpi({
         {value === null ? "—" : formatMetric(value, unit, digits)}
       </div>
       {comparison && <div className="truncate text-xs">{comparison}</div>}
+      {caption && (
+        <div className="truncate text-xs text-muted-foreground">{caption}</div>
+      )}
     </div>
   )
+}
+
+/** One measure across this model's successful attempts; a point selects its attempt. */
+function TrendChart({
+  title,
+  points,
+  unit,
+  selectedId,
+  onSelect,
+}: {
+  title: string
+  points: readonly { id: number; value: number }[]
+  unit: string
+  selectedId: number
+  onSelect: (id: number) => void
+}) {
+  if (points.length < 2)
+    return (
+      <section className="space-y-1">
+        <h3 className="font-medium">{title}</h3>
+        <Note>Needs at least two successful attempts with this model.</Note>
+      </section>
+    )
+  const [w, h, left, top, bottom] = [600, 150, 64, 10, 22]
+  const max = Math.max(...points.map((p) => p.value)) * 1.1 || 1
+  const x = (i: number) => left + (i / (points.length - 1)) * (w - left - 12)
+  const y = (v: number) => top + (1 - v / max) * (h - top - bottom)
+  return (
+    <section className="space-y-1">
+      <h3 className="font-medium">{title}</h3>
+      <svg
+        viewBox={`0 0 ${w} ${h}`}
+        className="h-auto w-full overflow-visible"
+        role="group"
+        aria-label={title}
+      >
+        {[0, 0.5, 1].map((t) => (
+          <g key={t}>
+            <line
+              x1={left}
+              x2={w - 12}
+              y1={y(max * t)}
+              y2={y(max * t)}
+              className="stroke-border"
+              strokeWidth={1}
+            />
+            <text
+              x={left - 8}
+              y={y(max * t)}
+              textAnchor="end"
+              dominantBaseline="middle"
+              className="fill-muted-foreground text-[11px] tabular-nums"
+            >
+              {formatMetric(max * t, unit, 0)}
+            </text>
+          </g>
+        ))}
+        {[0, points.length - 1].map((i) => (
+          <text
+            key={i}
+            x={x(i)}
+            y={h - 4}
+            textAnchor={i === 0 ? "start" : "end"}
+            className="fill-muted-foreground text-[11px]"
+          >
+            #{points[i].id}
+          </text>
+        ))}
+        <polyline
+          points={points.map((p, i) => `${x(i)},${y(p.value)}`).join(" ")}
+          fill="none"
+          className="stroke-sky-600 dark:stroke-sky-400"
+          strokeWidth={2}
+          strokeLinejoin="round"
+        />
+        {points.map((p, i) => {
+          const label = `#${p.id}: ${formatMetric(p.value, unit)}`
+          const selected = p.id === selectedId
+          return (
+            <g
+              key={p.id}
+              role="button"
+              tabIndex={0}
+              aria-label={`Show attempt ${label}`}
+              aria-pressed={selected}
+              className="cursor-pointer outline-none [&:focus-visible>circle:last-child]:stroke-ring"
+              onClick={() => onSelect(p.id)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault()
+                  onSelect(p.id)
+                }
+              }}
+            >
+              <title>{label}</title>
+              <circle cx={x(i)} cy={y(p.value)} r={12} fill="transparent" />
+              <circle
+                cx={x(i)}
+                cy={y(p.value)}
+                r={selected ? 6 : 4}
+                className={`fill-sky-600 dark:fill-sky-400 ${selected ? "stroke-foreground" : "stroke-background"}`}
+                strokeWidth={2}
+              />
+            </g>
+          )
+        })}
+      </svg>
+    </section>
+  )
+}
+
+function ModelTable({ rows }: { rows: ReturnType<typeof modelStats> }) {
+  const range = (median: number | null, p95: number | null, unit: string) =>
+    median === null
+      ? "—"
+      : `${formatMetric(median, unit)} / ${formatMetric(p95, unit)}`
+  return (
+    <section className="space-y-2">
+      <h3 className="font-medium">Models in this session</h3>
+      <div className="overflow-x-auto rounded-md border">
+        <table className="w-full text-sm tabular-nums">
+          <thead className="text-left text-xs text-muted-foreground">
+            <tr className="border-b">
+              <th className="px-3 py-2 font-normal">Model</th>
+              <th className="px-3 py-2 font-normal">Attempts</th>
+              <th className="px-3 py-2 font-normal">Error rate</th>
+              <th className="px-3 py-2 font-normal">TTFT median / p95</th>
+              <th className="px-3 py-2 font-normal">TPS median / p95</th>
+              <th className="px-3 py-2 font-normal">Est. cost</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.model} className="border-b last:border-0">
+                <td className="max-w-48 truncate px-3 py-2" title={row.model}>
+                  {row.model}
+                </td>
+                <td className="px-3 py-2">{row.count}</td>
+                <td className="px-3 py-2">
+                  {formatMetric(row.errorRate, "%", 0)}
+                </td>
+                <td className="px-3 py-2 whitespace-nowrap">
+                  {range(row.ttftMedian, row.ttftP95, "ms")}
+                </td>
+                <td className="px-3 py-2 whitespace-nowrap">
+                  {range(row.tpsMedian, row.tpsP95, "tps")}
+                </td>
+                <td className="px-3 py-2">
+                  {row.cost === null ? "—" : formatCost(row.cost)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  )
+}
+
+/** Empty fields mean "no price"; one field alone counts the other as free. */
+function PriceInputs({ model }: { model: string }) {
+  const price = useSettingsStore((s) => s.modelPrices[model])
+  const change = (field: keyof ModelPrice, text: string) => {
+    const other = field === "input" ? "output" : "input"
+    if (text === "" && !price?.[other]) return setModelPrice(model, null)
+    const value = text === "" ? 0 : Number(text)
+    if (!Number.isFinite(value) || value < 0) return
+    setModelPrice(model, {
+      input: price?.input ?? 0,
+      output: price?.output ?? 0,
+      [field]: value,
+    })
+  }
+  return (
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      {(["input", "output"] as const).map((field) => (
+        <label key={field} className="space-y-1 text-xs text-muted-foreground">
+          <span>
+            {field === "input" ? "Input" : "Output"} price, USD per 1M tokens
+          </span>
+          <Input
+            type="number"
+            inputMode="decimal"
+            min={0}
+            step="any"
+            placeholder="Not set"
+            value={price?.[field] ?? ""}
+            onChange={(e) => change(field, e.target.value)}
+          />
+        </label>
+      ))}
+    </div>
+  )
+}
+
+async function copyExport(text: string, what: string) {
+  try {
+    await navigator.clipboard.writeText(text)
+    toast.success(`Copied ${what} to the clipboard`)
+  } catch {
+    toast.error(`Could not copy ${what}`)
+  }
 }
 
 function ContextBar({ percent }: { percent: number | null }) {
@@ -234,11 +452,29 @@ function Note({ children }: { children: ReactNode }) {
 function AttemptDetails({
   selected,
   attempts,
+  onSelect,
 }: {
   selected: CompletionAttempt
   attempts: readonly CompletionAttempt[]
+  onSelect: (id: number) => void
 }) {
   const metrics = selected.result.metrics
+  const model = selected.request.model
+  const prices = useSettingsStore((s) => s.modelPrices)
+  const stats = modelStats(attempts, prices)
+  const cost = attemptCost(metrics, prices[model])
+  const sessionCost = stats.find((row) => row.model === model)?.cost ?? null
+  const reading = readingMultiple(metrics.output_tps)
+  const pause = longestPause(metrics)
+  // This model's successful attempts, oldest first, for the trend charts.
+  const trend = attempts.filter(
+    (a) => a.request.model === model && !isFailed(a) && !isCancelled(a)
+  )
+  const points = (pick: (a: CompletionAttempt) => number | null) =>
+    trend.flatMap((a) => {
+      const value = pick(a)
+      return value === null ? [] : [{ id: a.id, value }]
+    })
   const location = providerLocation(selected.request.base_url)
   // "Usual" = other successful attempts with the same model.
   const peers = attempts
@@ -295,6 +531,11 @@ function AttemptDetails({
             unit="tps"
             delta={compare((m) => m.output_tps)}
             higherIsBetter
+            caption={
+              reading === null
+                ? undefined
+                : `≈ ${reading.toFixed(1)}× reading speed`
+            }
           />
           <Kpi
             label="Total tokens"
@@ -342,6 +583,7 @@ function AttemptDetails({
           <TabsTrigger value="throughput">Throughput</TabsTrigger>
           <TabsTrigger value="usage">Usage</TabsTrigger>
           <TabsTrigger value="reliability">Reliability</TabsTrigger>
+          <TabsTrigger value="history">History</TabsTrigger>
         </TabsList>
         <TabsContent value="overview" className="space-y-6">
           <MetricSection
@@ -434,12 +676,33 @@ function AttemptDetails({
           </Note>
         </TabsContent>
         <TabsContent value="throughput" className="space-y-6">
+          {pause !== null && (
+            <p
+              role="status"
+              className="rounded-md border border-amber-500/50 px-3 py-2 text-sm"
+            >
+              ⚠ The stream stalled: its longest pause was{" "}
+              {formatMetric(pause, "ms")}, against a usual gap of{" "}
+              {formatMetric(metrics.chunk_interval_mean_ms, "ms")}. A busy
+              provider or a slow network is the usual cause.
+            </p>
+          )}
           <MetricSection
             title="Throughput and token timing"
             rows={[
               [
                 "Output throughput",
                 formatMetric(metrics.output_tps, "tokens/s"),
+              ],
+              [
+                "Visible text speed",
+                formatMetric(charsPerSecond(selected), "characters/s", 0),
+              ],
+              [
+                "Compared with reading speed",
+                reading === null
+                  ? "Unavailable"
+                  : `≈ ${reading.toFixed(1)}× a typical reader`,
               ],
             ]}
             advanced={[
@@ -466,6 +729,7 @@ function AttemptDetails({
             over the observed window after first visible content. TPOT divides
             that window by output tokens minus one. SSE chunks may contain
             multiple tokens, so chunk intervals are not per-token latency.
+            Reading speed assumes about 250 words a minute (≈ 5 tokens/s).
           </Note>
         </TabsContent>
         <TabsContent value="usage" className="space-y-6">
@@ -522,9 +786,46 @@ function AttemptDetails({
             unavailable, not zero. Context utilization requires a known model
             maximum.
           </Note>
+          <MetricSection
+            title="Estimated cost"
+            rows={[
+              ["This attempt", formatCost(cost)],
+              [`This session with ${model}`, formatCost(sessionCost)],
+            ]}
+          />
+          <PriceInputs model={model} />
+          <Note>
+            Enter this model’s prices to estimate cost; they are saved on this
+            device for {model}. Cached input is priced as regular input, so
+            providers with cache discounts cost less than shown.
+          </Note>
         </TabsContent>
         <TabsContent value="reliability" className="space-y-6">
           <Reliability attempts={attempts} />
+        </TabsContent>
+        <TabsContent value="history" className="space-y-6">
+          <TrendChart
+            title={`TTFT over time · ${model}`}
+            points={points((a) => a.result.metrics.ttft_ms)}
+            unit="ms"
+            selectedId={selected.id}
+            onSelect={onSelect}
+          />
+          <TrendChart
+            title={`Output TPS over time · ${model}`}
+            points={points((a) => a.result.metrics.output_tps)}
+            unit="tps"
+            selectedId={selected.id}
+            onSelect={onSelect}
+          />
+          <Note>
+            Each point is a successful attempt; select one to show its details.
+          </Note>
+          <ModelTable rows={stats} />
+          <Note>
+            Medians and p95 use successful attempts; error rates use every
+            completed attempt except cancelled ones.
+          </Note>
         </TabsContent>
       </Tabs>
     </>
@@ -631,8 +932,34 @@ export function Analysis() {
                   Showing the saved snapshot for attempt #{selected.id}. Editing
                   the current request does not change these measurements.
                 </Note>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() =>
+                      void copyExport(attemptsToCsv(attempts), "CSV")
+                    }
+                  >
+                    <CopyIcon />
+                    Copy all attempts as CSV
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() =>
+                      void copyExport(JSON.stringify(attempts, null, 2), "JSON")
+                    }
+                  >
+                    <CopyIcon />
+                    Copy as JSON
+                  </Button>
+                </div>
               </div>
-              <AttemptDetails selected={selected} attempts={attempts} />
+              <AttemptDetails
+                selected={selected}
+                attempts={attempts}
+                onSelect={setSelectedId}
+              />
             </>
           )}
           <details className="border-t py-2">

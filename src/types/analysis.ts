@@ -32,5 +32,7 @@ export interface CompletionAttempt {
   retry: boolean
   request: AttemptRequest
   context_length: number | null
+  /** Reply plus reasoning, in characters; absent on failures and older attempts. */
+  visible_chars?: number
   result: StoredCompletionResult
 }

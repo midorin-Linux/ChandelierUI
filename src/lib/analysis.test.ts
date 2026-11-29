@@ -1,11 +1,17 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import {
+  attemptCost,
+  attemptsToCsv,
+  charsPerSecond,
   contextUtilization,
   emptyMetrics,
   formatMetric,
   isFailed,
+  longestPause,
+  modelStats,
   providerLocation,
+  quantile,
   summarizeAttempts,
   toAttemptRequest,
   vsMedian,
@@ -152,6 +158,79 @@ test("cancelled attempts are neither errors nor counted in rates", () => {
     summary.count === 1 && summary.cancelled === 1 && summary.errorRate === 100,
     "Cancellations are counted apart and left out of rates"
   )
+})
+
+test("quantile", () => {
+  assert(quantile([], 0.5) === null, "No values have no quantile")
+  assert(quantile([3, null, 1, 2], 0.5) === 2, "Nulls are skipped")
+  assert(quantile([0, 100], 0.95) === 95, "Quantiles interpolate")
+})
+
+test("cost, reading speed and pauses", () => {
+  const usage = { input_tokens: 1_000_000, output_tokens: 500_000 }
+  assert(attemptCost(usage, { input: 2, output: 8 }) === 6, "USD per 1M")
+  assert(attemptCost(usage, undefined) === null, "No price, no cost")
+  assert(
+    attemptCost({ ...usage, output_tokens: null }, { input: 1, output: 1 }) ===
+      null,
+    "Missing usage is not zero cost"
+  )
+  const timed: CompletionAttempt = {
+    ...attempt(1, 200, null),
+    visible_chars: 300,
+    result: {
+      error: null,
+      metrics: { ...metrics, decode_ms: 2000 },
+    },
+  }
+  assert(charsPerSecond(timed) === 150, "Characters over the decode window")
+  assert(
+    charsPerSecond(attempt(1, 200, null)) === null,
+    "Older attempts without a character count stay unavailable"
+  )
+  const pause = (max: number, mean: number) =>
+    longestPause({ chunk_interval_max_ms: max, chunk_interval_mean_ms: mean })
+  assert(pause(3000, 100) === 3000, "A long, unusual gap is a pause")
+  assert(pause(1500, 100) === null, "Under 2 s is not a pause")
+  assert(pause(3000, 1000) === null, "A uniformly slow stream has no pause")
+})
+
+test("modelStats", () => {
+  const fast: CompletionAttempt = {
+    ...attempt(1, 200, null),
+    result: { error: null, metrics: { ...metrics, ttft_ms: 100 } },
+  }
+  const other: CompletionAttempt = {
+    ...fast,
+    id: 2,
+    request: { ...fast.request, model: "other" },
+  }
+  const stats = modelStats([fast, attempt(3, 500, "Error"), other], {
+    test: { input: 1, output: 1 },
+  })
+  assert(
+    stats.length === 2 && stats[0].model === "test",
+    "One row per model, first used first"
+  )
+  assert(
+    stats[0].count === 2 && stats[0].errorRate === 50,
+    "Failures count toward the error rate"
+  )
+  assert(stats[0].ttftMedian === 100, "Latency uses successful attempts only")
+  assert(stats[0].cost === 0 && stats[1].cost === null, "Only priced models")
+})
+
+test("attemptsToCsv", () => {
+  const csv = attemptsToCsv([attempt(1, 500, 'Bad "quote", here')]).split(
+    "\r\n"
+  )
+  assert(csv.length === 2, "A header and one row")
+  assert(csv[0].startsWith("id,started_at,status,model"), "Header first")
+  assert(
+    csv[1].includes('"Bad ""quote"", here"'),
+    "Commas and quotes are escaped"
+  )
+  assert(!csv.join("").includes("system_prompt"), "Prompts are not exported")
 })
 
 test("providerLocation", () => {

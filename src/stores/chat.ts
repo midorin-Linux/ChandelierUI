@@ -338,6 +338,10 @@ async function requestCompletion(
     retry,
     request: toAttemptRequest(requestPayload, settings.system_prompt, headId),
     context_length: contextLength,
+    ...(reply && {
+      visible_chars:
+        [...reply.content].length + [...(reply.reasoning ?? "")].length,
+    }),
     result: {
       error: result.error,
       error_kind: result.error_kind,
