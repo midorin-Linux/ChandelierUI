@@ -5,29 +5,29 @@ import en_models from "../locales/en/models.json" with { type: "json" }
 import en_provider from "../locales/en/provider.json" with { type: "json" }
 import en_settings from "../locales/en/settings.json" with { type: "json" }
 
-import ja_analysis from "../locales/en/analysis.json" with { type: "json" }
-import ja_chat from "../locales/en/chat.json" with { type: "json" }
-import ja_common from "../locales/en/common.json" with { type: "json" }
-import ja_models from "../locales/en/models.json" with { type: "json" }
-import ja_provider from "../locales/en/provider.json" with { type: "json" }
-import ja_settings from "../locales/en/settings.json" with { type: "json" }
+import ja_analysis from "../locales/ja/analysis.json" with { type: "json" }
+import ja_chat from "../locales/ja/chat.json" with { type: "json" }
+import ja_common from "../locales/ja/common.json" with { type: "json" }
+import ja_models from "../locales/ja/models.json" with { type: "json" }
+import ja_provider from "../locales/ja/provider.json" with { type: "json" }
+import ja_settings from "../locales/ja/settings.json" with { type: "json" }
 
 /** English is the source: every other language has the same namespaces and keys. */
 const en = {
-  en_common,
-  en_chat,
-  en_models,
-  en_provider,
-  en_settings,
-  en_analysis,
+  common: en_common,
+  chat: en_chat,
+  models: en_models,
+  provider: en_provider,
+  settings: en_settings,
+  analysis: en_analysis,
 }
 const ja = {
-  ja_common,
-  ja_chat,
-  ja_models,
-  ja_provider,
-  ja_settings,
-  ja_analysis,
+  common: ja_common,
+  chat: ja_chat,
+  models: ja_models,
+  provider: ja_provider,
+  settings: ja_settings,
+  analysis: ja_analysis,
 }
 
 /**
