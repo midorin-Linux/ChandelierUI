@@ -1,54 +1,53 @@
 {
-  "untitled": "Untitled",
-  "unavailable": "Unavailable",
-  "none": "None",
-  "yes": "Yes",
-  "no": "No",
-  "cancel": "Cancel",
-  "save": "Save",
-  "delete": "Delete",
-  "deleting": "Deleting…",
-  "remove": "Remove",
-  "removing": "Removing…",
-  "retry": "Retry",
-  "refresh": "Refresh",
-  "loading": "Loading",
-  "error": "Error",
-  "details": "Details",
-  "settings": "Settings",
-  "generatingReply": "Generating a reply",
-  "modelCount_one": "{{count}} model",
-  "modelCount_other": "{{count}} models",
+  "untitled": "無題",
+  "unavailable": "利用不可",
+  "none": "なし",
+  "yes": "はい",
+  "no": "いいえ",
+  "cancel": "キャンセル",
+  "save": "保存",
+  "delete": "削除",
+  "deleting": "削除中…",
+  "remove": "解除",
+  "removing": "解除中…",
+  "retry": "再試行",
+  "refresh": "更新",
+  "loading": "読み込み中",
+  "error": "エラー",
+  "details": "詳細",
+  "settings": "設定",
+  "generatingReply": "返信を生成中",
+  "modelCount_other": "{{count}} 個のモデル",
   "theme": {
-    "label": "Theme",
-    "system": "System",
-    "light": "Light",
-    "dark": "Dark"
+    "label": "テーマ",
+    "system": "システム",
+    "light": "ライト",
+    "dark": "ダーク"
   },
   "baseColor": {
-    "simple": "Simple",
-    "olive": "Olive"
+    "simple": "シンプル",
+    "olive": "オリーブ"
   },
   "effort": {
-    "off": "Off",
-    "low": "Low",
-    "medium": "Medium",
-    "high": "High",
-    "xhigh": "Xhigh",
-    "max": "Max"
+    "off": "オフ",
+    "low": "低",
+    "medium": "中",
+    "high": "高",
+    "xhigh": "最高",
+    "max": "最大"
   },
   "effortHint": {
-    "off": "No reasoning. Sent as reasoning_effort “none”.",
-    "low": "Sent as reasoning_effort “low”.",
-    "medium": "Sent as reasoning_effort “medium”.",
-    "high": "Sent as reasoning_effort “high”.",
-    "xhigh": "Sent as reasoning_effort “xhigh”.",
-    "max": "The most the API accepts. Sent as reasoning_effort “xhigh”."
+    "off": "推論なし。reasoning_effort “none” として送信します。",
+    "low": "reasoning_effort “low” として送信します。",
+    "medium": "reasoning_effort “medium” として送信します。",
+    "high": "reasoning_effort “high” として送信します。",
+    "xhigh": "reasoning_effort “xhigh” として送信します。",
+    "max": "API が受け付ける最大値です。reasoning_effort “xhigh” として送信します。"
   },
   "window": {
-    "minimize": "Minimize",
-    "maximize": "Maximize",
-    "restore": "Restore",
-    "close": "Close"
+    "minimize": "最小化",
+    "maximize": "最大化",
+    "restore": "元に戻す",
+    "close": "閉じる"
   }
 }

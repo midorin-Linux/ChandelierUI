@@ -1,57 +1,57 @@
 {
-  "sections": "Settings sections",
+  "sections": "設定セクション",
   "tabs": {
-    "provider": "Providers",
-    "defaults": "Chat defaults",
-    "general": "General"
+    "provider": "プロバイダー",
+    "defaults": "チャット",
+    "general": "一般"
   },
   "saveStatus": {
-    "failed": "Couldn't save: {{error}}",
-    "saving": "Saving…",
-    "saved": "Changes are saved automatically"
+    "failed": "保存できませんでした: {{error}}",
+    "saving": "保存中…",
+    "saved": "変更は自動的に保存されます"
   },
-  "appearance": "Appearance",
+  "appearance": "外観",
   "theme": {
-    "description": "Choose light, dark, or follow your system setting."
+    "description": "ライト、ダーク、またはシステム設定に従うかを選択します。"
   },
   "baseColor": {
-    "title": "Base color",
-    "description": "The tint of backgrounds, borders, and text."
+    "title": "ベースカラー",
+    "description": "背景、枠線、文字の色合いです。"
   },
   "language": {
-    "title": "Language",
-    "description": "The language of menus and messages. Chats are not translated.",
-    "system": "System"
+    "title": "言語",
+    "description": "メニューやメッセージの言語です。チャットの内容は翻訳されません。",
+    "system": "システム"
   },
-  "advanced": "Advanced",
+  "advanced": "詳細設定",
   "timeout": {
-    "label": "Timeout",
-    "description": "Longest wait without receiving data from the provider. The timer restarts whenever data arrives.",
-    "invalid": "Enter a whole number from 1 to {{max}}.",
-    "reset": "Reset to {{seconds}} seconds",
-    "unit": "sec"
+    "label": "タイムアウト",
+    "description": "プロバイダーからデータを受信しないまま待機する最長時間です。データを受信するたびにタイマーはリセットされます。",
+    "invalid": "1 から {{max}} までの整数を入力してください。",
+    "reset": "{{seconds}} 秒にリセット",
+    "unit": "秒"
   },
   "about": {
-    "title": "About",
-    "license": "Apache-2.0 License",
-    "versionAndLicense": "Version {{version}} · Apache-2.0 License",
-    "licensesTitle": "Third-party licenses",
-    "licensesDescription": "Open-source notices for libraries bundled with Chandelier UI.",
-    "showFile": "Show file"
+    "title": "このアプリについて",
+    "license": "Apache-2.0 ライセンス",
+    "versionAndLicense": "バージョン {{version}} · Apache-2.0 ライセンス",
+    "licensesTitle": "サードパーティライセンス",
+    "licensesDescription": "Chandelier UI に同梱されているライブラリのオープンソース告知です。",
+    "showFile": "ファイルを表示"
   },
   "newChat": {
-    "title": "New chat",
-    "description": "What a new chat starts with. Changing these never affects existing chats, and each chat can change them from the model button.",
-    "effort": "Effort",
-    "systemPrompt": "System prompt",
-    "systemPromptPlaceholder": "You are a helpful assistant."
+    "title": "新しいチャット",
+    "description": "新しいチャットの初期設定です。変更しても既存のチャットには影響せず、各チャットではモデルボタンから個別に変更できます。",
+    "effort": "推論の強さ",
+    "systemPrompt": "システムプロンプト",
+    "systemPromptPlaceholder": "あなたは親切なアシスタントです。"
   },
   "defaultModel": {
-    "title": "Model",
-    "missing": "Not in this provider's current model list.",
-    "unsetHint": "When unset, a new chat keeps the current chat's model.",
-    "current": "Current chat's model",
-    "unknownProvider": "Unknown provider",
-    "keepCurrent": "Keep the current chat's model"
+    "title": "モデル",
+    "missing": "このプロバイダーの現在のモデル一覧にありません。",
+    "unsetHint": "未設定の場合、新しいチャットは現在のチャットのモデルを引き継ぎます。",
+    "current": "現在のチャットのモデル",
+    "unknownProvider": "不明なプロバイダー",
+    "keepCurrent": "現在のチャットのモデルを引き継ぐ"
   }
 }
