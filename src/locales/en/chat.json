@@ -1,0 +1,84 @@
+{
+  "newChat": "New chat",
+  "searchChats": "Search chats",
+  "sidebar": {
+    "chatTitle": "Chat title",
+    "chatActions": "Chat actions",
+    "rename": "Rename",
+    "exportMarkdown": "Export Markdown",
+    "deleted": "Deleted “{{title}}”",
+    "deletedDescription": "Its analysis data is deleted too.",
+    "undo": "Undo",
+    "exported": "Exported Markdown",
+    "exportFailed": "Could not export Markdown"
+  },
+  "groups": {
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "previous7Days": "Previous 7 days",
+    "previous30Days": "Previous 30 days",
+    "older": "Older"
+  },
+  "search": {
+    "description": "Type to filter chats by title, then pick one to open it.",
+    "placeholder": "Search by title",
+    "noChats": "No chats yet.",
+    "noMatches": "No chats match."
+  },
+  "composer": {
+    "placeholder": "Type a message...",
+    "label": "Message",
+    "modelButton": "Model: {{model}}, effort {{effort}}. Change",
+    "noModel": "none",
+    "selectModel": "Select a model",
+    "send": "Send",
+    "providerDeleted": "This session's provider has been deleted. Using the default provider instead."
+  },
+  "empty": {
+    "addProviderTitle": "Add a provider to start",
+    "addProviderDescription": "Connect any OpenAI-compatible endpoint, local or cloud.",
+    "chooseModelTitle": "Choose a model",
+    "chooseModelDescription": "Pick one with the model button in the message box below.",
+    "startTitle": "Start a conversation",
+    "startDescription": "Chats are saved on this device. Enter sends, Shift+Enter adds a line.",
+    "addProvider": "Add provider"
+  },
+  "status": {
+    "receiving": "Receiving response…",
+    "waiting": "Waiting for the model…",
+    "messagesKept": "Your messages are kept. {{hint}}",
+    "retryNeedsModel": "Open Provider settings and select a model to enable Retry.",
+    "generalSettings": "General settings",
+    "providerSettings": "Provider settings",
+    "noResponse": "No response yet.",
+    "noResponseNeedsModel": "No response yet. Open Provider settings and select a model.",
+    "cannotSend": "Cannot send: {{status}} Open Provider settings, confirm the URL with Enter or Refresh, and select a model."
+  },
+  "conversation": {
+    "label": "Conversation",
+    "scrollToLatest": "Scroll to latest",
+    "regenerate": "Regenerate response",
+    "previousVersion": "Previous version",
+    "nextVersion": "Next version",
+    "you": "You",
+    "editMessage": "Edit message",
+    "editHint": "Saved as a new version; the original stays available.",
+    "saveAndSubmit": "Save & submit",
+    "copied": "Copied",
+    "copyMessage": "Copy message",
+    "thinking": "Thinking",
+    "thinkingNow": "Thinking…",
+    "thoughtForSeconds": "Thought for {{seconds}}s",
+    "thoughtForMinutes": "Thought for {{minutes}}m {{seconds}}s",
+    "thinkingInterrupted": "Thinking interrupted",
+    "assistantResponse": "Assistant response",
+    "incompleteResponse": "Incomplete assistant response",
+    "incompleteNotice": "Incomplete response. This output is not included when you retry."
+  },
+  "image": {
+    "label": "image",
+    "placeholder": "[image]",
+    "placeholderWithAlt": "[image: {{alt}}]",
+    "loadFrom": "{{label}} · Load from {{host}}"
+  }
+}

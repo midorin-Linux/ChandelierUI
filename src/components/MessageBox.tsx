@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react"
+import { useTranslation } from "@/src/i18n"
 import { ModelSetting } from "@/src/components/ModelSetting"
 import { Badge } from "@/src/components/ui/badge"
 import { Dialog, DialogTrigger } from "@/src/components/ui/dialog"
@@ -21,6 +22,7 @@ import {
 } from "@/src/stores/chat"
 
 export function MessageBox() {
+  const { t } = useTranslation(["chat", "common"])
   const { selectedModel, providerName } = useChatContext()
   const selectedEffort = useSession((s) => s.data.reasoning_effort)
   // Cancel shows only in the chat the reply streams into.
@@ -52,9 +54,9 @@ export function MessageBox() {
           <InputGroup className="bg-composer shadow-[0_1px_3px_rgb(0_0_0/0.04)] has-[[data-slot=input-group-control]:focus-visible]:ring-1 has-[[data-slot=input-group-control]:focus-visible]:ring-ring/30">
             <InputGroupTextarea
               ref={field}
-              placeholder={"Type a message..."}
+              placeholder={t("composer.placeholder")}
               className="p-3"
-              aria-label="Message"
+              aria-label={t("composer.label")}
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
               onKeyDown={(event) => {
@@ -74,18 +76,21 @@ export function MessageBox() {
                     variant="ghost"
                     size="sm"
                     className="min-w-0 max-w-[75%] -ml-2"
-                    aria-label={`Model: ${selectedModel || "none"}, effort ${selectedEffort}. Change`}
+                    aria-label={t("composer.modelButton", {
+                      model: selectedModel || t("composer.noModel"),
+                      effort: t(`common:effort.${selectedEffort}`),
+                    })}
                   >
                     <span className="truncate">
-                      {selectedModel || "Select a model"}
+                      {selectedModel || t("composer.selectModel")}
                     </span>
                     {providerName && (
                       <span className="hidden shrink-0 font-normal text-muted-foreground sm:inline">
                         · {providerName}
                       </span>
                     )}
-                    <Badge variant="secondary" className="shrink-0 capitalize">
-                      {selectedEffort}
+                    <Badge variant="secondary" className="shrink-0">
+                      {t(`common:effort.${selectedEffort}`)}
                     </Badge>
                   </InputGroupButton>
                 </DialogTrigger>
@@ -98,7 +103,7 @@ export function MessageBox() {
                     size="sm"
                     onClick={() => void cancelCompletion()}
                   >
-                    Cancel
+                    {t("common:cancel")}
                   </InputGroupButton>
                 ) : (
                   <InputGroupButton
@@ -107,7 +112,7 @@ export function MessageBox() {
                     disabled={disabled || !draft.trim()}
                     onClick={sendMessage}
                   >
-                    Send
+                    {t("composer.send")}
                   </InputGroupButton>
                 )}
               </div>

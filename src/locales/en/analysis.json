@@ -1,0 +1,173 @@
+{
+  "title": "Analysis",
+  "units": {
+    "ms": "ms",
+    "s": "s",
+    "tps": "tps",
+    "tokens": "tokens",
+    "tokensPerSecond": "tokens/s",
+    "charactersPerSecond": "characters/s",
+    "msPerToken": "ms/token"
+  },
+  "location": {
+    "local": "Local (loopback)",
+    "external": "External"
+  },
+  "moreDetails": "More details",
+  "aboutMetric": "About {{label}}",
+  "aboutUsual": "About usual",
+  "comparison": {
+    "higher": "{{percent}}% higher than usual",
+    "lower": "{{percent}}% lower than usual",
+    "faster": "{{percent}}% faster than usual",
+    "slower": "{{percent}}% slower than usual"
+  },
+  "trendNeedsTwo": "Needs at least two successful attempts with this model.",
+  "showAttempt": "Show attempt {{label}}",
+  "modelTable": {
+    "title": "Models in this session",
+    "model": "Model",
+    "attempts": "Attempts",
+    "errorRate": "Error rate",
+    "ttft": "TTFT median / p95",
+    "tps": "TPS median / p95",
+    "cost": "Est. cost"
+  },
+  "price": {
+    "input": "Input price, USD per 1M tokens",
+    "output": "Output price, USD per 1M tokens",
+    "notSet": "Not set"
+  },
+  "exported": "Exported {{format}}",
+  "exportFailed": "Could not export {{format}}",
+  "contextUtilization": "Context utilization",
+  "result": {
+    "cancelled": "Cancelled",
+    "failed": "Failed",
+    "succeeded": "Succeeded"
+  },
+  "kpi": {
+    "ttft": "TTFT",
+    "ttftHelp": "Time to first token: from sending the request until the first visible text or reasoning arrives.",
+    "e2e": "E2E Latency",
+    "e2eHelp": "End-to-end latency: from sending the request until the reply finished.",
+    "tps": "Output TPS",
+    "tpsHelp": "Output tokens per second, counted from the first visible content to the end.",
+    "readingSpeed": "≈ {{multiple}}× reading speed",
+    "totalTokens": "Total tokens",
+    "totalTokensHelp": "Input plus output tokens, as reported by the provider."
+  },
+  "usualNote": "“Usual” is the median of {{count}} other successful attempts with {{model}} in this session.",
+  "cancelledNotice": "Cancelled by you · not counted as an error",
+  "timedOut": "Timed out",
+  "tabs": {
+    "overview": "Overview",
+    "latency": "Latency",
+    "throughput": "Throughput",
+    "usage": "Usage",
+    "reliability": "Reliability",
+    "history": "History"
+  },
+  "snapshot": {
+    "title": "Request snapshot",
+    "model": "Model",
+    "provider": "Provider",
+    "location": "Location",
+    "startedAt": "Started at",
+    "effort": "Reasoning effort",
+    "baseUrl": "Base URL",
+    "endpoint": "Endpoint path"
+  },
+  "attemptResult": {
+    "title": "Attempt result",
+    "result": "Result",
+    "finishReason": "Finish reason",
+    "error": "Error",
+    "manualRetry": "Manual retry",
+    "httpStatus": "HTTP status",
+    "timedOut": "Timed out",
+    "errorDetail": "Error detail"
+  },
+  "latency": {
+    "connecting": "Connecting",
+    "waiting": "Waiting for the server",
+    "untilContent": "Until first visible content",
+    "generating": "Generating",
+    "title": "Latency",
+    "ttft": "Time to first visible content (TTFT)",
+    "e2e": "E2E Latency",
+    "decode": "Observed decode window",
+    "connection": "Connection",
+    "ttfb": "Time to first body bytes (TTFB)",
+    "dns": "DNS",
+    "tcp": "TCP",
+    "tls": "TLS",
+    "prefill": "Server prefill",
+    "serverDecode": "Server decode",
+    "note": "A slow “Connecting” or “Waiting for the server” part points at the network or a busy provider; a slow “Generating” part points at the model. Timings are backend monotonic measurements; TTFT is not a prefill measurement."
+  },
+  "throughput": {
+    "stalled": "⚠ The stream stalled: its longest pause was {{pause}}, against a usual gap of {{gap}}. A busy provider or a slow network is the usual cause.",
+    "title": "Throughput and token timing",
+    "output": "Output throughput",
+    "textSpeed": "Visible text speed",
+    "vsReading": "Compared with reading speed",
+    "readerMultiple": "≈ {{multiple}}× a typical reader",
+    "tpot": "Derived time per output token (TPOT)",
+    "chunkMean": "Chunk interval: mean",
+    "chunkMax": "Chunk interval: maximum",
+    "chunkStddev": "Chunk interval: standard deviation",
+    "note": "TPS uses API-reported output tokens (possibly including reasoning) over the observed window after first visible content. TPOT divides that window by output tokens minus one. SSE chunks may contain multiple tokens, so chunk intervals are not per-token latency. Reading speed assumes about 250 words a minute (≈ 5 tokens/s)."
+  },
+  "usage": {
+    "input": "Input",
+    "cachedInput": "Cached input",
+    "reasoning": "Reasoning",
+    "answer": "Answer",
+    "title": "Usage and context",
+    "inputTokens": "Input tokens",
+    "outputTokens": "Output tokens",
+    "reasoningTokens": "Reasoning tokens",
+    "answerTokens": "Answer tokens (output − reasoning)",
+    "totalTokens": "Total tokens",
+    "cacheHitRate": "Cache hit rate (cached / input)",
+    "contextUtilization": "Context utilization (input / known maximum)",
+    "cachedTokens": "Cached input tokens",
+    "contextMax": "Known model context maximum",
+    "note": "Usage is API-reported, not locally estimated. Missing values are unavailable, not zero. When the provider does not report reasoning tokens, “≥” marks a lower bound counted from the stream. Context utilization requires a known model maximum."
+  },
+  "cost": {
+    "title": "Estimated cost",
+    "attempt": "This attempt",
+    "session": "This session with {{model}}",
+    "note": "Enter this model’s prices to estimate cost; they are saved on this device for {{model}}. Cached input is priced as regular input, so providers with cache discounts cost less than shown."
+  },
+  "history": {
+    "ttft": "TTFT over time · {{model}}",
+    "tps": "Output TPS over time · {{model}}",
+    "pointsNote": "Each point is a successful attempt; select one to show its details.",
+    "tableNote": "Medians and p95 use successful attempts; error rates use every completed attempt except cancelled ones."
+  },
+  "reliability": {
+    "title": "Reliability — all completed attempts this session",
+    "count": "Attempt count",
+    "errors": "Errors",
+    "errorRate": "Error rate",
+    "cancelled": "Cancelled",
+    "timeouts": "Timeouts",
+    "timeoutRate": "Timeout rate",
+    "retries": "Retry count",
+    "http429": "HTTP 429 count",
+    "http5xx": "HTTP 5xx count",
+    "note": "Rates use all completed attempts, including failures, but not ones you cancelled. Retries are the ones you started; no automatic retries or fallback are performed."
+  },
+  "pending": "Request in progress. Measurements below describe completed attempts only, not the pending request.",
+  "empty": "No measurements yet. Send a message to see latency, throughput and usage for each attempt.",
+  "attemptHistory": "Attempt history",
+  "latestAttempt": "Latest completed attempt (#{{id}})",
+  "attemptOption": "#{{id}} · {{time}} · {{status}}",
+  "snapshotNote": "Showing the saved snapshot for attempt #{{id}}. Editing the current request does not change these measurements.",
+  "exportCsv": "Export CSV",
+  "exportJson": "Export JSON",
+  "requestJson": "Request JSON (current editor preview only — not the saved attempt)"
+}

@@ -1,7 +1,12 @@
+import { i18n } from "../i18n/index.ts"
 import type { SessionSummary } from "../types/session.ts"
 
+export type SessionGroupId =
+  "today" | "yesterday" | "previous7Days" | "previous30Days" | "older"
+
 export interface SessionGroup {
-  label: string
+  /** Also the `chat:groups.*` key of its heading. */
+  id: SessionGroupId
   sessions: SessionSummary[]
 }
 
@@ -18,20 +23,22 @@ export function groupSessions(
   now = Date.now()
 ): SessionGroup[] {
   const midnight = new Date(now).setHours(0, 0, 0, 0)
-  const bounds: [string, number][] = [
-    ["Today", midnight],
-    ["Yesterday", midnight - DAY],
-    ["Previous 7 days", midnight - 7 * DAY],
-    ["Previous 30 days", midnight - 30 * DAY],
-    ["Older", -Infinity],
+  const bounds: [SessionGroupId, number][] = [
+    ["today", midnight],
+    ["yesterday", midnight - DAY],
+    ["previous7Days", midnight - 7 * DAY],
+    ["previous30Days", midnight - 30 * DAY],
+    ["older", -Infinity],
   ]
   const needle = query.trim().toLowerCase()
-  const groups = bounds.map(([label]) => ({
-    label,
+  // An untitled chat is found by the name it is shown with.
+  const untitled = i18n.t("untitled")
+  const groups = bounds.map(([id]) => ({
+    id,
     sessions: [] as SessionSummary[],
   }))
   for (const session of sessions) {
-    const title = session.title || "Untitled"
+    const title = session.title || untitled
     if (needle && !title.toLowerCase().includes(needle)) continue
     const index = bounds.findIndex(([, from]) => session.updated_at >= from)
     groups[index].sessions.push(session)

@@ -14,6 +14,8 @@ import {
 import { Button } from "@/src/components/ui/button"
 import { ScrollArea } from "@/src/components/ui/scroll-area"
 import { SettingsIcon } from "lucide-react"
+import type { ReactNode } from "react"
+import { Trans, useTranslation } from "@/src/i18n"
 import { ModelBrowser } from "@/src/components/ModelBrowser"
 import { EffortPicker } from "@/src/components/EffortPicker"
 import { Textarea } from "@/src/components/ui/textarea"
@@ -27,7 +29,23 @@ import {
   useSession,
 } from "@/src/stores/chat"
 
+/** The "Chat defaults" link inside a translated sentence. */
+function DefaultsLink({ children }: { children?: ReactNode }) {
+  return (
+    <DialogClose asChild>
+      <Button
+        variant="link"
+        className="h-auto p-0 font-normal"
+        onClick={() => openSettings("defaults")}
+      >
+        {children}
+      </Button>
+    </DialogClose>
+  )
+}
+
 export function ModelSetting() {
+  const { t } = useTranslation(["models", "chat"])
   const {
     providerId,
     providerName,
@@ -43,12 +61,12 @@ export function ModelSetting() {
     <DialogContent className="flex h-[min(52rem,calc(100dvh-2rem))] w-[min(76rem,calc(100%-2rem))] flex-col overflow-hidden sm:max-w-none">
       <header className="border-b px-4 py-4 pr-14">
         <DialogTitle className="text-lg font-semibold">
-          Select model
+          {t("dialog.title")}
         </DialogTitle>
       </header>
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row">
         <section
-          aria-label="Models"
+          aria-label={t("dialog.models")}
           className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 border-b py-3 pr-3 pl-1 md:w-2/5 md:flex-none md:border-r md:border-b-0"
         >
           <ModelBrowser
@@ -70,7 +88,7 @@ export function ModelSetting() {
               onClick={() => openSettings("provider")}
             >
               <SettingsIcon />
-              Manage providers
+              {t("dialog.manageProviders")}
             </Button>
           </DialogClose>
         </section>
@@ -81,7 +99,7 @@ export function ModelSetting() {
                 <FieldSet>
                   <FieldLegend className="flex flex-col gap-0.5">
                     <span className="truncate">
-                      {selectedModel || "Select a model"}
+                      {selectedModel || t("chat:composer.selectModel")}
                     </span>
                     {providerName && (
                       <span className="text-xs font-normal text-muted-foreground">
@@ -92,26 +110,19 @@ export function ModelSetting() {
                   <FieldGroup>
                     <Field>
                       <FieldLabel htmlFor="system-prompt">
-                        System prompt for this chat
+                        {t("dialog.systemPrompt")}
                       </FieldLabel>
                       <FieldDescription id="system-prompt-hint">
-                        Applies to this chat only. New chats start with the
-                        default from{" "}
-                        <DialogClose asChild>
-                          <Button
-                            variant="link"
-                            className="h-auto p-0 font-normal"
-                            onClick={() => openSettings("defaults")}
-                          >
-                            Chat defaults
-                          </Button>
-                        </DialogClose>
-                        .
+                        <Trans
+                          t={t}
+                          i18nKey="dialog.systemPromptHint"
+                          components={{ link: <DefaultsLink /> }}
+                        />
                       </FieldDescription>
                       <Textarea
                         id="system-prompt"
                         aria-describedby="system-prompt-hint"
-                        placeholder="You are a helpful assistant."
+                        placeholder={t("dialog.systemPromptPlaceholder")}
                         value={systemPrompt}
                         onChange={(event) =>
                           setSystemPrompt(event.target.value)
@@ -127,7 +138,7 @@ export function ModelSetting() {
                 id="effort-label"
                 className="mb-2 block text-sm font-medium"
               >
-                Effort
+                {t("dialog.effort")}
               </span>
               <EffortPicker
                 value={selectedEffort}

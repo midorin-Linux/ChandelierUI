@@ -45,8 +45,10 @@ import {
   readingMultiple,
   summarizeAttempts,
   vsMedian,
+  type MetricUnit,
   type ModelPrice,
 } from "@/src/lib/analysis"
+import { i18n, useTranslation } from "@/src/i18n"
 import { setModelPrice, useSettingsStore } from "@/src/stores/settings"
 import { exportFile, type ExportFormat } from "@/src/lib/api"
 import { errorHint } from "@/src/lib/errorHint"
@@ -87,6 +89,7 @@ function MetricSection({
   rows: readonly Row[]
   advanced?: readonly Row[]
 }) {
+  const { t } = useTranslation("analysis")
   return (
     <section className="space-y-2">
       <h3 className="font-medium">{title}</h3>
@@ -94,7 +97,7 @@ function MetricSection({
       {advanced.length > 0 && (
         <details className="rounded-md border px-3 py-2">
           <summary className="cursor-pointer text-xs text-muted-foreground">
-            More details
+            {t("moreDetails")}
           </summary>
           <div className="pt-2">
             <Rows rows={advanced} />
@@ -114,7 +117,7 @@ function StackedBar({
   digits,
 }: {
   segments: readonly Segment[]
-  unit: string
+  unit: MetricUnit
   digits?: number
 }) {
   const total = segments.reduce((sum, [, v]) => sum + (v ?? 0), 0)
@@ -165,22 +168,23 @@ function Kpi({
   label: string
   help: string
   value: number | null
-  unit: string
+  unit: MetricUnit
   digits?: number
   /** Percent versus the usual value for this model. */
   delta?: number | null
   higherIsBetter?: boolean
   caption?: string
 }) {
+  const { t } = useTranslation("analysis")
   let comparison: ReactNode = null
   if (delta !== null) {
     const better = higherIsBetter ? delta > 0 : delta < 0
     const [good, bad] = higherIsBetter
-      ? ["higher", "lower"]
-      : ["faster", "slower"]
+      ? (["higher", "lower"] as const)
+      : (["faster", "slower"] as const)
     comparison =
       Math.abs(delta) < 5 ? (
-        <span>About usual</span>
+        <span>{t("aboutUsual")}</span>
       ) : (
         <span
           className={
@@ -189,7 +193,9 @@ function Kpi({
               : "text-amber-600 dark:text-amber-400"
           }
         >
-          {Math.round(Math.abs(delta))}% {better ? good : bad} than usual
+          {t(`comparison.${better ? good : bad}`, {
+            percent: Math.round(Math.abs(delta)),
+          })}
         </span>
       )
   }
@@ -201,7 +207,7 @@ function Kpi({
           <TooltipTrigger asChild>
             <button
               type="button"
-              aria-label={`About ${label}`}
+              aria-label={t("aboutMetric", { label })}
               className="rounded-sm hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             >
               <InfoIcon className="size-3.5" />
@@ -233,15 +239,16 @@ function TrendChart({
 }: {
   title: string
   points: readonly { id: number; value: number }[]
-  unit: string
+  unit: MetricUnit
   selectedId: number
   onSelect: (id: number) => void
 }) {
+  const { t } = useTranslation("analysis")
   if (points.length < 2)
     return (
       <section className="space-y-1">
         <h3 className="font-medium">{title}</h3>
-        <Note>Needs at least two successful attempts with this model.</Note>
+        <Note>{t("trendNeedsTwo")}</Note>
       </section>
     )
   const [w, h, left, top, bottom] = [600, 150, 64, 10, 22]
@@ -304,7 +311,7 @@ function TrendChart({
               key={p.id}
               role="button"
               tabIndex={0}
-              aria-label={`Show attempt ${label}`}
+              aria-label={t("showAttempt", { label })}
               aria-pressed={selected}
               className="cursor-pointer outline-none [&:focus-visible>circle:last-child]:stroke-ring"
               onClick={() => onSelect(p.id)}
@@ -333,23 +340,32 @@ function TrendChart({
 }
 
 function ModelTable({ rows }: { rows: ReturnType<typeof modelStats> }) {
-  const range = (median: number | null, p95: number | null, unit: string) =>
+  const { t } = useTranslation("analysis")
+  const range = (
+    median: number | null,
+    p95: number | null,
+    unit: MetricUnit
+  ) =>
     median === null
       ? "—"
       : `${formatMetric(median, unit)} / ${formatMetric(p95, unit)}`
   return (
     <section className="space-y-2">
-      <h3 className="font-medium">Models in this session</h3>
+      <h3 className="font-medium">{t("modelTable.title")}</h3>
       <div className="overflow-x-auto rounded-md border">
         <table className="w-full text-sm tabular-nums">
           <thead className="text-left text-xs text-muted-foreground">
             <tr className="border-b">
-              <th className="px-3 py-2 font-normal">Model</th>
-              <th className="px-3 py-2 font-normal">Attempts</th>
-              <th className="px-3 py-2 font-normal">Error rate</th>
-              <th className="px-3 py-2 font-normal">TTFT median / p95</th>
-              <th className="px-3 py-2 font-normal">TPS median / p95</th>
-              <th className="px-3 py-2 font-normal">Est. cost</th>
+              <th className="px-3 py-2 font-normal">{t("modelTable.model")}</th>
+              <th className="px-3 py-2 font-normal">
+                {t("modelTable.attempts")}
+              </th>
+              <th className="px-3 py-2 font-normal">
+                {t("modelTable.errorRate")}
+              </th>
+              <th className="px-3 py-2 font-normal">{t("modelTable.ttft")}</th>
+              <th className="px-3 py-2 font-normal">{t("modelTable.tps")}</th>
+              <th className="px-3 py-2 font-normal">{t("modelTable.cost")}</th>
             </tr>
           </thead>
           <tbody>
@@ -382,6 +398,7 @@ function ModelTable({ rows }: { rows: ReturnType<typeof modelStats> }) {
 
 /** Empty fields mean "no price"; one field alone counts the other as free. */
 function PriceInputs({ model }: { model: string }) {
+  const { t } = useTranslation("analysis")
   const price = useSettingsStore((s) => s.modelPrices[model])
   const change = (field: keyof ModelPrice, text: string) => {
     const other = field === "input" ? "output" : "input"
@@ -398,15 +415,13 @@ function PriceInputs({ model }: { model: string }) {
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       {(["input", "output"] as const).map((field) => (
         <label key={field} className="space-y-1 text-xs text-muted-foreground">
-          <span>
-            {field === "input" ? "Input" : "Output"} price, USD per 1M tokens
-          </span>
+          <span>{t(`price.${field}`)}</span>
           <Input
             type="number"
             inputMode="decimal"
             min={0}
             step="any"
-            placeholder="Not set"
+            placeholder={t("price.notSet")}
             value={price?.[field] ?? ""}
             onChange={(e) => change(field, e.target.value)}
           />
@@ -427,20 +442,27 @@ async function runExport(
         ? attemptsToCsv(attempts)
         : JSON.stringify(attempts, null, 2)
     )
-    toast.success(`Exported ${format.toUpperCase()}`, { description: path })
+    toast.success(
+      i18n.t("analysis:exported", { format: format.toUpperCase() }),
+      { description: path }
+    )
   } catch (cause) {
-    toast.error(`Could not export ${format.toUpperCase()}`, {
-      description: errorMessage(cause),
-    })
+    toast.error(
+      i18n.t("analysis:exportFailed", { format: format.toUpperCase() }),
+      {
+        description: errorMessage(cause),
+      }
+    )
   }
 }
 
 function ContextBar({ percent }: { percent: number | null }) {
+  const { t } = useTranslation("analysis")
   if (percent === null) return null
   return (
     <Progress
       value={Math.min(percent, 100)}
-      aria-label="Context utilization"
+      aria-label={t("contextUtilization")}
       className={`h-2 ${percent >= 80 ? "[&>div]:bg-destructive" : ""}`}
     />
   )
@@ -453,9 +475,22 @@ function formatTime(iso: string) {
 }
 
 function attemptStatus(attempt: CompletionAttempt) {
-  if (isCancelled(attempt)) return "Cancelled"
-  return isFailed(attempt) ? "Failed" : "Succeeded"
+  const result = isCancelled(attempt)
+    ? "cancelled"
+    : isFailed(attempt)
+      ? "failed"
+      : "succeeded"
+  return i18n.t(`analysis:result.${result}`)
 }
+
+const tabs = [
+  "overview",
+  "latency",
+  "throughput",
+  "usage",
+  "reliability",
+  "history",
+] as const
 
 function Note({ children }: { children: ReactNode }) {
   return <p className="text-xs text-muted-foreground">{children}</p>
@@ -470,6 +505,7 @@ function AttemptDetails({
   attempts: readonly CompletionAttempt[]
   onSelect: (id: number) => void
 }) {
+  const { t } = useTranslation(["analysis", "common"])
   const metrics = selected.result.metrics
   const model = selected.request.model
   const prices = useSettingsStore((s) => s.modelPrices)
@@ -526,22 +562,22 @@ function AttemptDetails({
       <div className="space-y-2">
         <div className="grid grid-cols-2 gap-3">
           <Kpi
-            label="TTFT"
-            help="Time to first token: from sending the request until the first visible text or reasoning arrives."
+            label={t("kpi.ttft")}
+            help={t("kpi.ttftHelp")}
             value={metrics.ttft_ms}
             unit="ms"
             delta={compare((m) => m.ttft_ms)}
           />
           <Kpi
-            label="E2E Latency"
-            help="End-to-end latency: from sending the request until the reply finished."
+            label={t("kpi.e2e")}
+            help={t("kpi.e2eHelp")}
             value={metrics.e2e_ms}
             unit="ms"
             delta={compare((m) => m.e2e_ms)}
           />
           <Kpi
-            label="Output TPS"
-            help="Output tokens per second, counted from the first visible content to the end."
+            label={t("kpi.tps")}
+            help={t("kpi.tpsHelp")}
             value={metrics.output_tps}
             unit="tps"
             delta={compare((m) => m.output_tps)}
@@ -549,12 +585,12 @@ function AttemptDetails({
             caption={
               reading === null
                 ? undefined
-                : `≈ ${reading.toFixed(1)}× reading speed`
+                : t("kpi.readingSpeed", { multiple: reading.toFixed(1) })
             }
           />
           <Kpi
-            label="Total tokens"
-            help="Input plus output tokens, as reported by the provider."
+            label={t("kpi.totalTokens")}
+            help={t("kpi.totalTokensHelp")}
             value={metrics.total_tokens}
             unit="tokens"
             digits={0}
@@ -562,13 +598,15 @@ function AttemptDetails({
         </div>
         {peers.length >= 2 && (
           <Note>
-            “Usual” is the median of {peers.length} other successful attempts
-            with {selected.request.model} in this session.
+            {t("usualNote", {
+              count: peers.length,
+              model: selected.request.model,
+            })}
           </Note>
         )}
         {isCancelled(selected) && (
           <p role="status" className="rounded-md border px-3 py-2 text-sm">
-            Cancelled by you · not counted as an error
+            {t("cancelledNotice")}
           </p>
         )}
         {failed && (
@@ -577,8 +615,13 @@ function AttemptDetails({
             className="space-y-1 rounded-md border border-destructive/50 px-3 py-2 text-sm"
           >
             <p className="text-destructive">
-              Failed{metrics.timed_out ? " · Timed out" : ""}
-              {selected.result.error ? ` · ${selected.result.error}` : ""}
+              {[
+                t("result.failed"),
+                metrics.timed_out && t("timedOut"),
+                selected.result.error,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
             </p>
             <p className="text-muted-foreground">
               {
@@ -593,40 +636,57 @@ function AttemptDetails({
       </div>
       <Tabs defaultValue="overview">
         <TabsList className="w-full">
-          <TabsTrigger value="overview">Overview</TabsTrigger>
-          <TabsTrigger value="latency">Latency</TabsTrigger>
-          <TabsTrigger value="throughput">Throughput</TabsTrigger>
-          <TabsTrigger value="usage">Usage</TabsTrigger>
-          <TabsTrigger value="reliability">Reliability</TabsTrigger>
-          <TabsTrigger value="history">History</TabsTrigger>
+          {tabs.map((tab) => (
+            <TabsTrigger key={tab} value={tab}>
+              {t(`tabs.${tab}`)}
+            </TabsTrigger>
+          ))}
         </TabsList>
         <TabsContent value="overview" className="space-y-6">
           <MetricSection
-            title="Request snapshot"
+            title={t("snapshot.title")}
             rows={[
-              ["Model", selected.request.model],
-              ["Provider", location.provider],
-              ["Location", location.classification],
-              ["Started at", formatTime(selected.started_at)],
-              ["Reasoning effort", selected.request.reasoning_effort],
+              [t("snapshot.model"), selected.request.model],
+              [t("snapshot.provider"), location.provider],
+              [t("snapshot.location"), location.classification],
+              [t("snapshot.startedAt"), formatTime(selected.started_at)],
+              [t("snapshot.effort"), selected.request.reasoning_effort],
             ]}
             advanced={[
-              ["Base URL", selected.request.base_url],
-              ["Endpoint path", location.endpoint],
+              [t("snapshot.baseUrl"), selected.request.base_url],
+              [t("snapshot.endpoint"), location.endpoint],
             ]}
           />
           <MetricSection
-            title="Attempt result"
+            title={t("attemptResult.title")}
             rows={[
-              ["Result", attemptStatus(selected)],
-              ["Finish reason", metrics.finish_reason ?? "Unavailable"],
-              ["Error", selected.result.error ?? "None"],
-              ["Manual retry", selected.retry ? "Yes" : "No"],
+              [t("attemptResult.result"), attemptStatus(selected)],
+              [
+                t("attemptResult.finishReason"),
+                metrics.finish_reason ?? t("common:unavailable"),
+              ],
+              [
+                t("attemptResult.error"),
+                selected.result.error ?? t("common:none"),
+              ],
+              [
+                t("attemptResult.manualRetry"),
+                t(selected.retry ? "common:yes" : "common:no"),
+              ],
             ]}
             advanced={[
-              ["HTTP status", formatMetric(metrics.http_status, "", 0)],
-              ["Timed out", metrics.timed_out ? "Yes" : "No"],
-              ["Error detail", selected.result.error_detail ?? "None"],
+              [
+                t("attemptResult.httpStatus"),
+                formatMetric(metrics.http_status, "", 0),
+              ],
+              [
+                t("attemptResult.timedOut"),
+                t(metrics.timed_out ? "common:yes" : "common:no"),
+              ],
+              [
+                t("attemptResult.errorDetail"),
+                selected.result.error_detail ?? t("common:none"),
+              ],
             ]}
           />
         </TabsContent>
@@ -634,61 +694,60 @@ function AttemptDetails({
           <StackedBar
             unit="ms"
             segments={[
-              ["Connecting", connection_ms, "bg-violet-500"],
+              [t("latency.connecting"), connection_ms, "bg-violet-500"],
               [
-                "Waiting for the server",
+                t("latency.waiting"),
                 minus(ttfb_ms, connection_ms ?? 0),
                 "bg-sky-500",
               ],
               [
-                "Until first visible content",
+                t("latency.untilContent"),
                 minus(ttft_ms, ttfb_ms ?? connection_ms ?? 0),
                 "bg-amber-500",
               ],
-              ["Generating", minus(e2e_ms, ttft_ms), "bg-emerald-500"],
+              [
+                t("latency.generating"),
+                minus(e2e_ms, ttft_ms),
+                "bg-emerald-500",
+              ],
             ]}
           />
           <MetricSection
-            title="Latency"
+            title={t("latency.title")}
             rows={[
+              [t("latency.ttft"), formatMetric(metrics.ttft_ms, "ms")],
+              [t("latency.e2e"), formatMetric(metrics.e2e_ms, "ms")],
+              [t("latency.decode"), formatMetric(metrics.decode_ms, "ms")],
               [
-                "Time to first visible content (TTFT)",
-                formatMetric(metrics.ttft_ms, "ms"),
+                t("latency.connection"),
+                formatMetric(metrics.connection_ms, "ms"),
               ],
-              ["E2E Latency", formatMetric(metrics.e2e_ms, "ms")],
-              ["Observed decode window", formatMetric(metrics.decode_ms, "ms")],
-              ["Connection", formatMetric(metrics.connection_ms, "ms")],
             ]}
             advanced={[
-              [
-                "Time to first body bytes (TTFB)",
-                formatMetric(metrics.ttfb_ms, "ms"),
-              ],
-              ["DNS", formatMetric(metrics.dns_ms, "ms")],
-              ["TCP", formatMetric(metrics.tcp_ms, "ms")],
-              ["TLS", formatMetric(metrics.tls_ms, "ms")],
+              [t("latency.ttfb"), formatMetric(metrics.ttfb_ms, "ms")],
+              [t("latency.dns"), formatMetric(metrics.dns_ms, "ms")],
+              [t("latency.tcp"), formatMetric(metrics.tcp_ms, "ms")],
+              [t("latency.tls"), formatMetric(metrics.tls_ms, "ms")],
               // Only llama.cpp-style servers report these.
               ...(metrics.prefill_ms !== null
                 ? ([
-                    ["Server prefill", formatMetric(metrics.prefill_ms, "ms")],
+                    [
+                      t("latency.prefill"),
+                      formatMetric(metrics.prefill_ms, "ms"),
+                    ],
                   ] as const)
                 : []),
               ...(metrics.server_decode_ms !== null
                 ? ([
                     [
-                      "Server decode",
+                      t("latency.serverDecode"),
                       formatMetric(metrics.server_decode_ms, "ms"),
                     ],
                   ] as const)
                 : []),
             ]}
           />
-          <Note>
-            A slow “Connecting” or “Waiting for the server” part points at the
-            network or a busy provider; a slow “Generating” part points at the
-            model. Timings are backend monotonic measurements; TTFT is not a
-            prefill measurement.
-          </Note>
+          <Note>{t("latency.note")}</Note>
         </TabsContent>
         <TabsContent value="throughput" className="space-y-6">
           {pause !== null && (
@@ -696,156 +755,135 @@ function AttemptDetails({
               role="status"
               className="rounded-md border border-amber-500/50 px-3 py-2 text-sm"
             >
-              ⚠ The stream stalled: its longest pause was{" "}
-              {formatMetric(pause, "ms")}, against a usual gap of{" "}
-              {formatMetric(metrics.chunk_interval_mean_ms, "ms")}. A busy
-              provider or a slow network is the usual cause.
+              {t("throughput.stalled", {
+                pause: formatMetric(pause, "ms"),
+                gap: formatMetric(metrics.chunk_interval_mean_ms, "ms"),
+              })}
             </p>
           )}
           <MetricSection
-            title="Throughput and token timing"
+            title={t("throughput.title")}
             rows={[
               [
-                "Output throughput",
+                t("throughput.output"),
                 formatMetric(metrics.output_tps, "tokens/s"),
               ],
               [
-                "Visible text speed",
+                t("throughput.textSpeed"),
                 formatMetric(charsPerSecond(selected), "characters/s", 0),
               ],
               [
-                "Compared with reading speed",
+                t("throughput.vsReading"),
                 reading === null
-                  ? "Unavailable"
-                  : `≈ ${reading.toFixed(1)}× a typical reader`,
+                  ? t("common:unavailable")
+                  : t("throughput.readerMultiple", {
+                      multiple: reading.toFixed(1),
+                    }),
               ],
             ]}
             advanced={[
+              [t("throughput.tpot"), formatMetric(metrics.tpot_ms, "ms/token")],
               [
-                "Derived time per output token (TPOT)",
-                formatMetric(metrics.tpot_ms, "ms/token"),
-              ],
-              [
-                "Chunk interval: mean",
+                t("throughput.chunkMean"),
                 formatMetric(metrics.chunk_interval_mean_ms, "ms"),
               ],
               [
-                "Chunk interval: maximum",
+                t("throughput.chunkMax"),
                 formatMetric(metrics.chunk_interval_max_ms, "ms"),
               ],
               [
-                "Chunk interval: standard deviation",
+                t("throughput.chunkStddev"),
                 formatMetric(metrics.chunk_interval_stddev_ms, "ms"),
               ],
             ]}
           />
-          <Note>
-            TPS uses API-reported output tokens (possibly including reasoning)
-            over the observed window after first visible content. TPOT divides
-            that window by output tokens minus one. SSE chunks may contain
-            multiple tokens, so chunk intervals are not per-token latency.
-            Reading speed assumes about 250 words a minute (≈ 5 tokens/s).
-          </Note>
+          <Note>{t("throughput.note")}</Note>
         </TabsContent>
         <TabsContent value="usage" className="space-y-6">
           <StackedBar
             unit="tokens"
             digits={0}
             segments={[
-              ["Input", freshInput, "bg-sky-500"],
-              ["Cached input", metrics.cached_tokens, "bg-cyan-300"],
-              ["Reasoning", reasoningTokens, "bg-amber-500"],
-              ["Answer", answerTokens, "bg-emerald-500"],
+              [t("usage.input"), freshInput, "bg-sky-500"],
+              [t("usage.cachedInput"), metrics.cached_tokens, "bg-cyan-300"],
+              [t("usage.reasoning"), reasoningTokens, "bg-amber-500"],
+              [t("usage.answer"), answerTokens, "bg-emerald-500"],
             ]}
           />
           <MetricSection
-            title="Usage and context"
+            title={t("usage.title")}
             rows={[
-              ["Input tokens", formatMetric(metrics.input_tokens, "tokens", 0)],
               [
-                "Output tokens",
+                t("usage.inputTokens"),
+                formatMetric(metrics.input_tokens, "tokens", 0),
+              ],
+              [
+                t("usage.outputTokens"),
                 formatMetric(metrics.output_tokens, "tokens", 0),
               ],
               [
-                "Reasoning tokens",
+                t("usage.reasoningTokens"),
                 reasoningEstimated
                   ? `≥ ${formatMetric(reasoningTokens, "tokens", 0)}`
                   : formatMetric(reasoningTokens, "tokens", 0),
               ],
               [
-                "Answer tokens (output − reasoning)",
+                t("usage.answerTokens"),
                 reasoningEstimated
                   ? `≤ ${formatMetric(answerTokens, "tokens", 0)}`
                   : formatMetric(answerTokens, "tokens", 0),
               ],
-              ["Total tokens", formatMetric(metrics.total_tokens, "tokens", 0)],
               [
-                "Cache hit rate (cached / input)",
-                formatMetric(cacheHitRate, "%"),
+                t("usage.totalTokens"),
+                formatMetric(metrics.total_tokens, "tokens", 0),
               ],
-              [
-                "Context utilization (input / known maximum)",
-                formatMetric(utilization, "%"),
-              ],
+              [t("usage.cacheHitRate"), formatMetric(cacheHitRate, "%")],
+              [t("usage.contextUtilization"), formatMetric(utilization, "%")],
             ]}
             advanced={[
               [
-                "Cached input tokens",
+                t("usage.cachedTokens"),
                 formatMetric(metrics.cached_tokens, "tokens", 0),
               ],
               [
-                "Known model context maximum",
+                t("usage.contextMax"),
                 formatMetric(selected.context_length, "tokens", 0),
               ],
             ]}
           />
           <ContextBar percent={utilization} />
-          <Note>
-            Usage is API-reported, not locally estimated. Missing values are
-            unavailable, not zero. When the provider does not report reasoning
-            tokens, “≥” marks a lower bound counted from the stream. Context
-            utilization requires a known model maximum.
-          </Note>
+          <Note>{t("usage.note")}</Note>
           <MetricSection
-            title="Estimated cost"
+            title={t("cost.title")}
             rows={[
-              ["This attempt", formatCost(cost)],
-              [`This session with ${model}`, formatCost(sessionCost)],
+              [t("cost.attempt"), formatCost(cost)],
+              [t("cost.session", { model }), formatCost(sessionCost)],
             ]}
           />
           <PriceInputs model={model} />
-          <Note>
-            Enter this model’s prices to estimate cost; they are saved on this
-            device for {model}. Cached input is priced as regular input, so
-            providers with cache discounts cost less than shown.
-          </Note>
+          <Note>{t("cost.note", { model })}</Note>
         </TabsContent>
         <TabsContent value="reliability" className="space-y-6">
           <Reliability attempts={attempts} />
         </TabsContent>
         <TabsContent value="history" className="space-y-6">
           <TrendChart
-            title={`TTFT over time · ${model}`}
+            title={t("history.ttft", { model })}
             points={points((a) => a.result.metrics.ttft_ms)}
             unit="ms"
             selectedId={selected.id}
             onSelect={onSelect}
           />
           <TrendChart
-            title={`Output TPS over time · ${model}`}
+            title={t("history.tps", { model })}
             points={points((a) => a.result.metrics.output_tps)}
             unit="tps"
             selectedId={selected.id}
             onSelect={onSelect}
           />
-          <Note>
-            Each point is a successful attempt; select one to show its details.
-          </Note>
+          <Note>{t("history.pointsNote")}</Note>
           <ModelTable rows={stats} />
-          <Note>
-            Medians and p95 use successful attempts; error rates use every
-            completed attempt except cancelled ones.
-          </Note>
+          <Note>{t("history.tableNote")}</Note>
         </TabsContent>
       </Tabs>
     </>
@@ -853,35 +891,36 @@ function AttemptDetails({
 }
 
 function Reliability({ attempts }: { attempts: readonly CompletionAttempt[] }) {
+  const { t } = useTranslation("analysis")
   const summary = summarizeAttempts(attempts)
   return (
     <>
       <MetricSection
-        title="Reliability — all completed attempts this session"
+        title={t("reliability.title")}
         rows={[
-          ["Attempt count", formatMetric(summary.count, "", 0)],
-          ["Errors", formatMetric(summary.errors, "", 0)],
-          ["Error rate", formatMetric(summary.errorRate, "%")],
-          ["Cancelled", formatMetric(summary.cancelled, "", 0)],
+          [t("reliability.count"), formatMetric(summary.count, "", 0)],
+          [t("reliability.errors"), formatMetric(summary.errors, "", 0)],
+          [t("reliability.errorRate"), formatMetric(summary.errorRate, "%")],
+          [t("reliability.cancelled"), formatMetric(summary.cancelled, "", 0)],
         ]}
         advanced={[
-          ["Timeouts", formatMetric(summary.timeouts, "", 0)],
-          ["Timeout rate", formatMetric(summary.timeoutRate, "%")],
-          ["Retry count", formatMetric(summary.retries, "", 0)],
-          ["HTTP 429 count", formatMetric(summary.rateLimited, "", 0)],
-          ["HTTP 5xx count", formatMetric(summary.serverErrors, "", 0)],
+          [t("reliability.timeouts"), formatMetric(summary.timeouts, "", 0)],
+          [
+            t("reliability.timeoutRate"),
+            formatMetric(summary.timeoutRate, "%"),
+          ],
+          [t("reliability.retries"), formatMetric(summary.retries, "", 0)],
+          [t("reliability.http429"), formatMetric(summary.rateLimited, "", 0)],
+          [t("reliability.http5xx"), formatMetric(summary.serverErrors, "", 0)],
         ]}
       />
-      <Note>
-        Rates use all completed attempts, including failures, but not ones you
-        cancelled. Retries are the ones you started; no automatic retries or
-        fallback are performed.
-      </Note>
+      <Note>{t("reliability.note")}</Note>
     </>
   )
 }
 
 export function Analysis() {
+  const { t } = useTranslation("analysis")
   const attempts = useSession((s) => s.attempts)
   const { isPending } = useActiveStream()
   // The request the composer would send now.
@@ -898,26 +937,22 @@ export function Analysis() {
   return (
     <Sheet>
       <SheetTrigger asChild>
-        <Button variant="ghost" size="icon-sm" aria-label="Analysis">
+        <Button variant="ghost" size="icon-sm" aria-label={t("title")}>
           <ChartColumnIcon />
         </Button>
       </SheetTrigger>
       <SheetContent className="min-h-0 data-[side=right]:w-full! data-[side=right]:sm:max-w-3xl!">
         <SheetHeader className="shrink-0">
-          <SheetTitle>Analysis</SheetTitle>
+          <SheetTitle>{t("title")}</SheetTitle>
         </SheetHeader>
         <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-4 pb-6">
           {isPending && (
             <p role="status" className="rounded-lg border p-3 text-sm">
-              Request in progress. Measurements below describe completed
-              attempts only, not the pending request.
+              {t("pending")}
             </p>
           )}
           {!latest || !selected ? (
-            <p className="text-sm text-muted-foreground">
-              No measurements yet. Send a message to see latency, throughput and
-              usage for each attempt.
-            </p>
+            <p className="text-sm text-muted-foreground">{t("empty")}</p>
           ) : (
             <>
               <div className="space-y-2">
@@ -925,7 +960,7 @@ export function Analysis() {
                   htmlFor="analysis-attempt"
                   className="block text-sm font-medium"
                 >
-                  Attempt history
+                  {t("attemptHistory")}
                 </label>
                 <Select
                   value={selectedId === null ? "latest" : String(selected.id)}
@@ -938,20 +973,20 @@ export function Analysis() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="latest">
-                      Latest completed attempt (#{latest.id})
+                      {t("latestAttempt", { id: latest.id })}
                     </SelectItem>
                     {attempts.map((attempt) => (
                       <SelectItem key={attempt.id} value={String(attempt.id)}>
-                        #{attempt.id} · {formatTime(attempt.started_at)} ·{" "}
-                        {attemptStatus(attempt)}
+                        {t("attemptOption", {
+                          id: attempt.id,
+                          time: formatTime(attempt.started_at),
+                          status: attemptStatus(attempt),
+                        })}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
-                <Note>
-                  Showing the saved snapshot for attempt #{selected.id}. Editing
-                  the current request does not change these measurements.
-                </Note>
+                <Note>{t("snapshotNote", { id: selected.id })}</Note>
                 <div className="flex flex-wrap gap-2">
                   <Button
                     variant="outline"
@@ -959,7 +994,7 @@ export function Analysis() {
                     onClick={() => void runExport("csv", attempts)}
                   >
                     <DownloadIcon />
-                    Export CSV
+                    {t("exportCsv")}
                   </Button>
                   <Button
                     variant="outline"
@@ -967,7 +1002,7 @@ export function Analysis() {
                     onClick={() => void runExport("json", attempts)}
                   >
                     <DownloadIcon />
-                    Export JSON
+                    {t("exportJson")}
                   </Button>
                 </div>
               </div>
@@ -980,7 +1015,7 @@ export function Analysis() {
           )}
           <details className="border-t py-2">
             <summary className="cursor-pointer text-sm">
-              Request JSON (current editor preview only — not the saved attempt)
+              {t("requestJson")}
             </summary>
             <pre className="mt-2 max-h-64 overflow-auto rounded-lg bg-muted p-3 text-xs">
               {JSON.stringify(payload, null, 2)}

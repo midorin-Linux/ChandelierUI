@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react"
+import { useTranslation } from "@/src/i18n"
 import {
   CircleAlertIcon,
   CircleCheckIcon,
@@ -8,6 +9,7 @@ import { settingsWriter } from "@/src/lib/api"
 
 /** Settings save as they change; this says whether they have. */
 export function SaveStatus() {
+  const { t } = useTranslation("settings")
   const { pending, error } = useSyncExternalStore(
     settingsWriter.subscribe,
     settingsWriter.status
@@ -23,17 +25,17 @@ export function SaveStatus() {
           title={error}
         >
           <CircleAlertIcon className="size-3.5" />
-          Couldn&apos;t save: {error}
+          {t("saveStatus.failed", { error })}
         </span>
       ) : pending > 0 ? (
         <>
           <LoaderCircleIcon className="size-3.5 animate-spin" />
-          Saving…
+          {t("saveStatus.saving")}
         </>
       ) : (
         <>
           <CircleCheckIcon className="size-3.5" />
-          Changes are saved automatically
+          {t("saveStatus.saved")}
         </>
       )}
     </p>

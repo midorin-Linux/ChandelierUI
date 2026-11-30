@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react"
+import { useTranslation } from "@/src/i18n"
 import {
   ChevronRightIcon,
   CircleAlertIcon,
@@ -52,6 +53,7 @@ export function ProviderDetail({
   preset: ProviderPreset
   isNew: boolean
 }) {
+  const { t } = useTranslation(["provider", "common"])
   const view = providerModelsView(useModelsStore(), preset)
   // Committed on Enter, blur and unmount, so a URL is never fetched half-typed.
   const [url, setUrl] = useState(preset.baseUrl)
@@ -104,7 +106,8 @@ export function ProviderDetail({
   const connection =
     !preset.baseUrl.trim() || !committed ? null : view.loading ? (
       <span className="flex items-center gap-1">
-        <LoaderCircleIcon className="size-3.5 animate-spin" /> Connecting…
+        <LoaderCircleIcon className="size-3.5 animate-spin" />{" "}
+        {t("detail.connecting")}
       </span>
     ) : view.error ? (
       <span className="flex items-start gap-1 text-destructive">
@@ -114,17 +117,17 @@ export function ProviderDetail({
     ) : (
       <span className="flex items-center gap-1">
         <CircleCheckIcon className="size-3.5 text-emerald-600 dark:text-emerald-400" />
-        Connected · {view.models.length} models
+        {t("detail.connected", { count: view.models.length })}
       </span>
     )
 
   return (
     <section
-      aria-label={`${label(preset)} settings`}
+      aria-label={t("detail.label", { name: label(preset) })}
       className="flex min-w-0 flex-1 flex-col gap-5"
     >
       <Field>
-        <FieldLabel htmlFor="provider-name">Name</FieldLabel>
+        <FieldLabel htmlFor="provider-name">{t("detail.name")}</FieldLabel>
         <div className="flex gap-2">
           <Input
             id="provider-name"
@@ -132,7 +135,7 @@ export function ProviderDetail({
             // eslint-disable-next-line jsx-a11y/no-autofocus -- a new provider is named first
             autoFocus={isNew}
             onFocus={(event) => isNew && event.target.select()}
-            placeholder="Untitled"
+            placeholder={t("common:untitled")}
             aria-describedby={
               preset.name.trim() ? undefined : "provider-name-hint"
             }
@@ -140,7 +143,11 @@ export function ProviderDetail({
           />
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" aria-label="More actions">
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={t("detail.moreActions")}
+              >
                 <EllipsisIcon />
               </Button>
             </DropdownMenuTrigger>
@@ -153,19 +160,19 @@ export function ProviderDetail({
                 }}
               >
                 <Trash2Icon />
-                Delete provider…
+                {t("detail.deleteMenu")}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
         {!preset.name.trim() && (
           <FieldDescription id="provider-name-hint">
-            Without a name this provider is shown as &quot;Untitled&quot;.
+            {t("detail.unnamedHint")}
           </FieldDescription>
         )}
       </Field>
       <Field>
-        <FieldLabel htmlFor="provider-url">Base URL</FieldLabel>
+        <FieldLabel htmlFor="provider-url">{t("detail.baseUrl")}</FieldLabel>
         <Input
           id="provider-url"
           type="url"
@@ -184,11 +191,10 @@ export function ProviderDetail({
         />
         <FieldDescription id="provider-url-status" role="status">
           {invalidUrl
-            ? "Enter a URL starting with http:// or https://."
+            ? t("detail.invalidUrl")
             : !committed
-              ? "Connects when you stop typing."
-              : (connection ??
-                "The endpoint's /models list is loaded once a URL is entered.")}
+              ? t("detail.connectsWhenIdle")
+              : (connection ?? t("detail.urlHint"))}
         </FieldDescription>
       </Field>
       <ApiKeyField
@@ -204,14 +210,16 @@ export function ProviderDetail({
             className="w-fit px-1 [&_svg]:transition-transform data-[state=open]:[&_svg]:rotate-90"
           >
             <ChevronRightIcon />
-            Models{view.models.length > 0 && ` (${view.models.length})`}
+            {view.models.length > 0
+              ? t("detail.modelsWithCount", { count: view.models.length })
+              : t("detail.models")}
           </Button>
         </CollapsibleTrigger>
         <CollapsibleContent>
           <ModelBrowser
             className="max-h-96"
             presets={[preset]}
-            groupTitle={() => "Available models"}
+            groupTitle={() => t("detail.availableModels")}
             errorShownElsewhere
           />
         </CollapsibleContent>
@@ -222,11 +230,9 @@ export function ProviderDetail({
       >
         <DialogContent showCloseButton={false}>
           <DialogHeader>
-            <DialogTitle>Delete provider</DialogTitle>
+            <DialogTitle>{t("detail.deleteTitle")}</DialogTitle>
             <DialogDescription>
-              Delete the provider &quot;{label(preset)}&quot;? Its saved API key
-              is also removed from the system keyring. Chats that use it switch
-              to the default provider.
+              {t("detail.deleteDescription", { name: label(preset) })}
             </DialogDescription>
           </DialogHeader>
           {deleteError && (
@@ -240,14 +246,14 @@ export function ProviderDetail({
               disabled={deleting}
               onClick={() => setConfirmingDelete(false)}
             >
-              Cancel
+              {t("common:cancel")}
             </Button>
             <Button
               variant="destructive"
               disabled={deleting}
               onClick={() => void confirmDelete()}
             >
-              {deleting ? "Deleting…" : "Delete"}
+              {t(deleting ? "common:deleting" : "common:delete")}
             </Button>
           </DialogFooter>
         </DialogContent>

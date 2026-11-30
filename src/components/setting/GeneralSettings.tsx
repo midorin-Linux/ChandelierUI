@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react"
+import { useTranslation } from "@/src/i18n"
 import { getVersion } from "@tauri-apps/api/app"
 import { ChevronsUpDownIcon, FolderOpenIcon, RotateCcwIcon } from "lucide-react"
 import { EffortPicker } from "@/src/components/EffortPicker"
@@ -31,8 +32,17 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/src/components/ui/popover"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/src/components/ui/select"
 import { Tabs, TabsList, TabsTrigger } from "@/src/components/ui/tabs"
 import { Textarea } from "@/src/components/ui/textarea"
+import { isLanguagePreference } from "@/src/i18n/language"
+import { languages } from "@/src/i18n/resources"
 import { desktop, revealThirdPartyLicenses } from "@/src/lib/api"
 import { providerModelsView } from "@/src/lib/models"
 import { errorMessage } from "@/src/lib/utils"
@@ -43,6 +53,7 @@ import {
   isTimeoutSecs,
   MAX_TIMEOUT_SECS,
   setDefaults,
+  setLanguage,
   setTimeoutSecs,
   useSettingsStore,
 } from "@/src/stores/settings"
@@ -71,27 +82,27 @@ function Section({
 }
 
 export function GeneralSettings() {
+  const { t } = useTranslation(["settings", "common"])
   const { theme, setTheme, baseColor, setBaseColor } = useTheme()
 
   return (
     <div className="flex flex-col gap-8">
-      <Section title="Appearance">
+      <Section title={t("appearance")}>
+        <LanguageField />
         <Field orientation="horizontal">
           <FieldContent>
-            <FieldTitle id="theme-label">Theme</FieldTitle>
-            <FieldDescription>
-              Choose light, dark, or follow your system setting.
-            </FieldDescription>
+            <FieldTitle id="theme-label">{t("common:theme.label")}</FieldTitle>
+            <FieldDescription>{t("theme.description")}</FieldDescription>
           </FieldContent>
           <Tabs
             value={theme}
             onValueChange={(value) => isTheme(value) && setTheme(value)}
           >
             <TabsList aria-labelledby="theme-label">
-              {themeOptions.map(({ value, label, icon: Icon }) => (
+              {themeOptions.map(({ value, icon: Icon }) => (
                 <TabsTrigger key={value} value={value}>
                   <Icon />
-                  {label}
+                  {t(`common:theme.${value}`)}
                 </TabsTrigger>
               ))}
             </TabsList>
@@ -99,19 +110,19 @@ export function GeneralSettings() {
         </Field>
         <Field orientation="horizontal">
           <FieldContent>
-            <FieldTitle id="base-color-label">Base color</FieldTitle>
-            <FieldDescription>
-              The tint of backgrounds, borders, and text.
-            </FieldDescription>
+            <FieldTitle id="base-color-label">
+              {t("baseColor.title")}
+            </FieldTitle>
+            <FieldDescription>{t("baseColor.description")}</FieldDescription>
           </FieldContent>
           <Tabs
             value={baseColor}
             onValueChange={(value) => isBaseColor(value) && setBaseColor(value)}
           >
             <TabsList aria-labelledby="base-color-label">
-              {baseColorOptions.map(({ value, label }) => (
+              {baseColorOptions.map(({ value }) => (
                 <TabsTrigger key={value} value={value}>
-                  {label}
+                  {t(`common:baseColor.${value}`)}
                 </TabsTrigger>
               ))}
             </TabsList>
@@ -119,7 +130,7 @@ export function GeneralSettings() {
         </Field>
       </Section>
 
-      <Section title="Advanced">
+      <Section title={t("advanced")}>
         <TimeoutField />
       </Section>
 
@@ -128,7 +139,39 @@ export function GeneralSettings() {
   )
 }
 
+function LanguageField() {
+  const { t } = useTranslation("settings")
+  const language = useSettingsStore((s) => s.language)
+  return (
+    <Field orientation="horizontal">
+      <FieldContent>
+        <FieldTitle id="language-label">{t("language.title")}</FieldTitle>
+        <FieldDescription>{t("language.description")}</FieldDescription>
+      </FieldContent>
+      <Select
+        value={language}
+        onValueChange={(value) =>
+          isLanguagePreference(value) && setLanguage(value)
+        }
+      >
+        <SelectTrigger aria-labelledby="language-label" className="w-48">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="system">{t("language.system")}</SelectItem>
+          {languages.map(({ code, name }) => (
+            <SelectItem key={code} value={code} lang={code}>
+              {name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </Field>
+  )
+}
+
 function AboutSection() {
+  const { t } = useTranslation("settings")
   const [version, setVersion] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -159,12 +202,14 @@ function AboutSection() {
   }
 
   return (
-    <Section title="About">
+    <Section title={t("about.title")}>
       <Field orientation="horizontal">
         <FieldContent>
           <FieldTitle>Chandelier UI</FieldTitle>
           <FieldDescription>
-            {version ? `Version ${version} · ` : ""}Apache-2.0 License
+            {version
+              ? t("about.versionAndLicense", { version })
+              : t("about.license")}
           </FieldDescription>
         </FieldContent>
       </Field>
@@ -173,10 +218,8 @@ function AboutSection() {
         data-invalid={error !== null || undefined}
       >
         <FieldContent>
-          <FieldTitle>Third-party licenses</FieldTitle>
-          <FieldDescription>
-            Open-source notices for libraries bundled with Chandelier UI.
-          </FieldDescription>
+          <FieldTitle>{t("about.licensesTitle")}</FieldTitle>
+          <FieldDescription>{t("about.licensesDescription")}</FieldDescription>
           {error && <FieldError>{error}</FieldError>}
         </FieldContent>
         <Button
@@ -185,7 +228,7 @@ function AboutSection() {
           onClick={() => void showLicenses()}
         >
           <FolderOpenIcon />
-          Show file
+          {t("about.showFile")}
         </Button>
       </Field>
     </Section>
@@ -194,18 +237,21 @@ function AboutSection() {
 
 /** What a new chat starts with. */
 export function ChatDefaults() {
+  const { t } = useTranslation("settings")
   const defaults = useSettingsStore((s) => s.defaults)
 
   return (
     <div className="flex flex-col gap-8">
       <Section
-        title="New chat"
-        description="What a new chat starts with. Changing these never affects existing chats, and each chat can change them from the model button."
+        title={t("newChat.title")}
+        description={t("newChat.description")}
       >
         <DefaultModel />
         <FieldSeparator />
         <Field>
-          <FieldTitle id="default-effort-label">Effort</FieldTitle>
+          <FieldTitle id="default-effort-label">
+            {t("newChat.effort")}
+          </FieldTitle>
           <EffortPicker
             value={defaults.effort}
             onChange={(effort) => setDefaults({ effort })}
@@ -215,10 +261,12 @@ export function ChatDefaults() {
         </Field>
         <FieldSeparator />
         <Field>
-          <FieldLabel htmlFor="default-system-prompt">System prompt</FieldLabel>
+          <FieldLabel htmlFor="default-system-prompt">
+            {t("newChat.systemPrompt")}
+          </FieldLabel>
           <Textarea
             id="default-system-prompt"
-            placeholder="You are a helpful assistant."
+            placeholder={t("newChat.systemPromptPlaceholder")}
             value={defaults.systemPrompt}
             onChange={(e) => setDefaults({ systemPrompt: e.target.value })}
           />
@@ -230,6 +278,7 @@ export function ChatDefaults() {
 
 /** Saved only when valid; an invalid entry is explained, and dropped on blur. */
 function TimeoutField() {
+  const { t } = useTranslation("settings")
   const timeoutSecs = useSettingsStore((s) => s.timeoutSecs)
   // Text, so the field can be empty while typing.
   const [draft, setDraft] = useState(String(timeoutSecs))
@@ -239,14 +288,13 @@ function TimeoutField() {
   return (
     <Field orientation="horizontal" data-invalid={invalid || undefined}>
       <FieldContent>
-        <FieldLabel htmlFor="response-timeout">Timeout</FieldLabel>
+        <FieldLabel htmlFor="response-timeout">{t("timeout.label")}</FieldLabel>
         <FieldDescription id="response-timeout-hint">
-          Longest wait without receiving data from the provider. The timer
-          restarts whenever data arrives.
+          {t("timeout.description")}
         </FieldDescription>
         {invalid && (
           <FieldError id="response-timeout-error">
-            Enter a whole number from 1 to {MAX_TIMEOUT_SECS}.
+            {t("timeout.invalid", { max: MAX_TIMEOUT_SECS })}
           </FieldError>
         )}
       </FieldContent>
@@ -255,8 +303,8 @@ function TimeoutField() {
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label={`Reset to ${DEFAULT_TIMEOUT_SECS} seconds`}
-            title={`Reset to ${DEFAULT_TIMEOUT_SECS} seconds`}
+            aria-label={t("timeout.reset", { seconds: DEFAULT_TIMEOUT_SECS })}
+            title={t("timeout.reset", { seconds: DEFAULT_TIMEOUT_SECS })}
             onClick={() => {
               setTimeoutSecs(DEFAULT_TIMEOUT_SECS)
               setDraft(String(DEFAULT_TIMEOUT_SECS))
@@ -290,7 +338,7 @@ function TimeoutField() {
             }
           />
           <InputGroupAddon align="inline-end">
-            <InputGroupText>sec</InputGroupText>
+            <InputGroupText>{t("timeout.unit")}</InputGroupText>
           </InputGroupAddon>
         </InputGroup>
       </div>
@@ -300,6 +348,7 @@ function TimeoutField() {
 
 /** The default model is a provider and one of its models, picked together. */
 function DefaultModel() {
+  const { t } = useTranslation("settings")
   const defaults = useSettingsStore((s) => s.defaults)
   const presets = useSettingsStore((s) => s.presets)
   const lists = useModelsStore()
@@ -317,11 +366,11 @@ function DefaultModel() {
   return (
     <Field orientation="horizontal">
       <FieldContent>
-        <FieldTitle id="default-model-label">Model</FieldTitle>
+        <FieldTitle id="default-model-label">
+          {t("defaultModel.title")}
+        </FieldTitle>
         <FieldDescription>
-          {missing
-            ? "Not in this provider's current model list."
-            : "When unset, a new chat keeps the current chat's model."}
+          {t(missing ? "defaultModel.missing" : "defaultModel.unsetHint")}
         </FieldDescription>
       </FieldContent>
       <Popover open={open} onOpenChange={setOpen}>
@@ -333,11 +382,13 @@ function DefaultModel() {
           >
             <span id="default-model-value" className="flex min-w-0 flex-col">
               <span className="truncate">
-                {defaults.model || "Current chat's model"}
+                {defaults.model || t("defaultModel.current")}
               </span>
               {defaults.model && (
                 <span className="truncate text-xs font-normal text-muted-foreground">
-                  {preset ? presetLabel(preset) : "Unknown provider"}
+                  {preset
+                    ? presetLabel(preset)
+                    : t("defaultModel.unknownProvider")}
                 </span>
               )}
             </span>
@@ -354,7 +405,7 @@ function DefaultModel() {
               setOpen(false)
             }}
           >
-            Keep the current chat&apos;s model
+            {t("defaultModel.keepCurrent")}
           </Button>
           <ModelBrowser
             className="max-h-80"
