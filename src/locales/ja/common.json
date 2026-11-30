@@ -1,0 +1,54 @@
+{
+  "untitled": "Untitled",
+  "unavailable": "Unavailable",
+  "none": "None",
+  "yes": "Yes",
+  "no": "No",
+  "cancel": "Cancel",
+  "save": "Save",
+  "delete": "Delete",
+  "deleting": "Deleting…",
+  "remove": "Remove",
+  "removing": "Removing…",
+  "retry": "Retry",
+  "refresh": "Refresh",
+  "loading": "Loading",
+  "error": "Error",
+  "details": "Details",
+  "settings": "Settings",
+  "generatingReply": "Generating a reply",
+  "modelCount_one": "{{count}} model",
+  "modelCount_other": "{{count}} models",
+  "theme": {
+    "label": "Theme",
+    "system": "System",
+    "light": "Light",
+    "dark": "Dark"
+  },
+  "baseColor": {
+    "simple": "Simple",
+    "olive": "Olive"
+  },
+  "effort": {
+    "off": "Off",
+    "low": "Low",
+    "medium": "Medium",
+    "high": "High",
+    "xhigh": "Xhigh",
+    "max": "Max"
+  },
+  "effortHint": {
+    "off": "No reasoning. Sent as reasoning_effort “none”.",
+    "low": "Sent as reasoning_effort “low”.",
+    "medium": "Sent as reasoning_effort “medium”.",
+    "high": "Sent as reasoning_effort “high”.",
+    "xhigh": "Sent as reasoning_effort “xhigh”.",
+    "max": "The most the API accepts. Sent as reasoning_effort “xhigh”."
+  },
+  "window": {
+    "minimize": "Minimize",
+    "maximize": "Maximize",
+    "restore": "Restore",
+    "close": "Close"
+  }
+}
