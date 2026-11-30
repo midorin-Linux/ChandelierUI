@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-11-30
+
+### Added
+
+- **Japanese localization**: The whole UI is available in Japanese. Choose English, Japanese, or follow the system language under Settings → General → Language.
+- **Noto Sans JP**: Japanese text is shown in Noto Sans JP instead of the system font.
+
+### Changed
+
+- Release notes are generated from commit messages instead of being written by hand.
+
 ## [0.1.1] - 2026-11-29
 
 ### Added
@@ -45,6 +56,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Desktop integration**: Custom frameless title bar, single-instance focus handling, persistent window position/size/maximized state, daily rotating log files, and an About section in Settings to locate bundled third-party license notices.
 - **Release distribution**: Windows x64 (NSIS) and Linux x64 (`.deb`, `.rpm`) packages with bundled `THIRD_PARTY_LICENSES.txt` and `SHA256SUMS` verification files.
 
-[Unreleased]: https://github.com/midorin-Linux/ChandelierUI/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/midorin-Linux/ChandelierUI/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/midorin-Linux/ChandelierUI/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/midorin-Linux/ChandelierUI/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/midorin-Linux/ChandelierUI/releases/tag/v0.1.0
