@@ -1,4 +1,5 @@
 import { memo, useState } from "react"
+import { useTranslation } from "@/src/i18n"
 import { ImageIcon } from "lucide-react"
 import { Streamdown, type Components } from "streamdown"
 import { openUrl } from "@tauri-apps/plugin-opener"
@@ -67,13 +68,20 @@ const components: Components = {
  * over HTTPS (the CSP allows no other image source).
  */
 function MarkdownImage({ src, alt }: { src: string; alt: string }) {
+  const { t } = useTranslation("chat")
   const [shown, setShown] = useState(false)
-  const label = `[image${alt ? `: ${alt}` : ""}]`
+  const label = alt
+    ? t("image.placeholderWithAlt", { alt })
+    : t("image.placeholder")
   if (shown)
     return <img src={src} alt={alt} className="max-w-full rounded-md" />
   if (!src.startsWith("https:"))
     return (
-      <span role="img" aria-label={alt || "image"} data-slot="markdown-image">
+      <span
+        role="img"
+        aria-label={alt || t("image.label")}
+        data-slot="markdown-image"
+      >
         {label}
       </span>
     )
@@ -87,7 +95,7 @@ function MarkdownImage({ src, alt }: { src: string; alt: string }) {
     >
       <ImageIcon />
       <span className="truncate">
-        {label} · Load from {host(src)}
+        {t("image.loadFrom", { label, host: host(src) })}
       </span>
     </Button>
   )

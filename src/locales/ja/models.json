@@ -1,0 +1,30 @@
+{
+  "search": "モデルを検索",
+  "searchWithProviders": "モデルまたはプロバイダーを検索",
+  "clearSearch": "検索をクリア",
+  "collapseAll": "すべて折りたたむ",
+  "expandAll": "すべて展開",
+  "refreshAll": "すべてのプロバイダーを更新",
+  "refreshProvider": "{{name}} を更新",
+  "noProviders": "プロバイダーがまだありません。",
+  "matchCount_other": "{{count}} 個中 {{matched}} 個のモデルが一致",
+  "fromProviders_other": "{{providers}} 個のプロバイダーから {{count}} 個のモデル",
+  "noMatch": "「{{query}}」に一致するモデルはありません。",
+  "seeErrorAbove": "モデルがありません。上の接続エラーを確認してください。",
+  "showMore": "さらに {{count}} 個表示",
+  "status": {
+    "enterUrl": "モデルを読み込むにはベース URL を入力してください。",
+    "loading": "モデルを読み込み中…",
+    "empty": "プロバイダーからモデルが返されませんでした。",
+    "addProvider": "モデルを読み込むには、設定でプロバイダーを追加してください。"
+  },
+  "dialog": {
+    "title": "モデルを選択",
+    "models": "モデル",
+    "manageProviders": "プロバイダーを管理",
+    "systemPrompt": "このチャットのシステムプロンプト",
+    "systemPromptHint": "このチャットにのみ適用されます。新しいチャットは<link>チャットの既定値</link>の設定で始まります。",
+    "systemPromptPlaceholder": "あなたは親切なアシスタントです。",
+    "effort": "推論の強さ"
+  }
+}

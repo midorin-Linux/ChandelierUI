@@ -8,6 +8,8 @@ import {
   useState,
   type ReactNode,
 } from "react"
+import { useTranslation } from "@/src/i18n"
+import type { TFunction } from "i18next"
 import { Virtuoso, type Components, type VirtuosoHandle } from "react-virtuoso"
 import {
   ArrowDownIcon,
@@ -97,6 +99,7 @@ export function ChatUI() {
 }
 
 function Conversation() {
+  const { t } = useTranslation("chat")
   const messages = useMessages()
   // Every node in the session, to find siblings.
   const allMessages = useSession((s) => s.data.messages)
@@ -217,7 +220,7 @@ function Conversation() {
         // No live region: rows remount while scrolling and would be re-announced.
         // The footer's status line announces progress.
         role="region"
-        aria-label="Conversation"
+        aria-label={t("conversation.label")}
         data={rows}
         context={context}
         components={components}
@@ -269,7 +272,7 @@ function Conversation() {
         <Button
           variant="outline"
           size="icon-sm"
-          aria-label="Scroll to latest"
+          aria-label={t("conversation.scrollToLatest")}
           className="absolute bottom-[calc(var(--composer-height,0px)+0.5rem)] left-1/2 z-10 -translate-x-1/2 rounded-full shadow-md"
           onClick={() => {
             stuck.current = true
@@ -292,25 +295,22 @@ const components: Components<Row, ListContext> = {
 
 /** What a chat with no messages shows above the centered composer: the next step towards a first message. */
 export function EmptyConversation() {
+  const { t } = useTranslation("chat")
   const hasProvider = useSettingsStore((s) => s.presets.length > 0)
   const { selectedModel, modelsLoading } = useChatContext()
   const [Icon, title, description] = !hasProvider
     ? [
         ServerIcon,
-        "Add a provider to start",
-        "Connect any OpenAI-compatible endpoint, local or cloud.",
+        t("empty.addProviderTitle"),
+        t("empty.addProviderDescription"),
       ]
     : !selectedModel && !modelsLoading
       ? [
           BoxIcon,
-          "Choose a model",
-          "Pick one with the model button in the message box below.",
+          t("empty.chooseModelTitle"),
+          t("empty.chooseModelDescription"),
         ]
-      : [
-          MessageSquareIcon,
-          "Start a conversation",
-          "Chats are saved on this device. Enter sends, Shift+Enter adds a line.",
-        ]
+      : [MessageSquareIcon, t("empty.startTitle"), t("empty.startDescription")]
   return (
     <Empty className="p-0 pb-8">
       <EmptyHeader>
@@ -324,7 +324,7 @@ export function EmptyConversation() {
         <EmptyContent>
           <Button onClick={() => openSettings("provider")}>
             <PlusIcon />
-            Add provider
+            {t("empty.addProvider")}
           </Button>
         </EmptyContent>
       )}
@@ -334,6 +334,7 @@ export function EmptyConversation() {
 
 /** Status, error and retry below the messages, then room for the composer that overlays the list. */
 function ListFooter({ context }: { context?: ListContext }) {
+  const { t } = useTranslation(["chat", "common"])
   const messages = useMessages()
   const allMessages = useSession((s) => s.data.messages)
   // Sending, switching or restoring: hides the missing-reply notice.
@@ -363,7 +364,7 @@ function ListFooter({ context }: { context?: ListContext }) {
     >
       {isPending && (
         <p role="status" className="text-sm text-muted-foreground">
-          {partialMessage ? "Receiving response…" : "Waiting for the model…"}
+          {t(partialMessage ? "status.receiving" : "status.waiting")}
         </p>
       )}
       {error !== null && (
@@ -375,11 +376,13 @@ function ListFooter({ context }: { context?: ListContext }) {
             {error}
           </p>
           <p className="text-sm text-muted-foreground">
-            Your messages are kept. {hint.hint}
+            {t("status.messagesKept", { hint: hint.hint })}
           </p>
           {cause?.detail && (
             <details className="text-sm text-muted-foreground">
-              <summary className="cursor-pointer">Details</summary>
+              <summary className="cursor-pointer">
+                {t("common:details")}
+              </summary>
               <pre className="mt-2 max-h-60 overflow-y-auto font-mono text-xs wrap-break-word whitespace-pre-wrap">
                 {cause.detail}
               </pre>
@@ -387,17 +390,21 @@ function ListFooter({ context }: { context?: ListContext }) {
           )}
           {!canSend && (
             <p role="status" className="text-sm text-muted-foreground">
-              Open Provider settings and select a model to enable Retry.
+              {t("status.retryNeedsModel")}
             </p>
           )}
           <div className="flex items-center gap-2">
             <Button variant="outline" disabled={!canRetry} onClick={onRetry}>
-              Retry
+              {t("common:retry")}
             </Button>
             {settingsTab && (
               <Button variant="ghost" onClick={() => openSettings(settingsTab)}>
                 <SettingsIcon />
-                {settingsTab === "general" ? "General" : "Provider"} settings
+                {t(
+                  settingsTab === "general"
+                    ? "status.generalSettings"
+                    : "status.providerSettings"
+                )}
               </Button>
             )}
             {strandedNav}
@@ -407,12 +414,11 @@ function ListFooter({ context }: { context?: ListContext }) {
       {error === null && awaitsReply(messages, busy) && (
         <div className="space-y-2 rounded-lg border p-3">
           <p role="status" className="text-sm text-muted-foreground">
-            No response yet.
-            {!canSend && " Open Provider settings and select a model."}
+            {t(canSend ? "status.noResponse" : "status.noResponseNeedsModel")}
           </p>
           <div className="flex items-center gap-2">
             <Button variant="outline" disabled={!canRetry} onClick={onRetry}>
-              Retry
+              {t("common:retry")}
             </Button>
             {strandedNav}
           </div>
@@ -436,6 +442,7 @@ const MessageRow = memo(function MessageRow({
   canSend: boolean
   onSelect: (nodeId: string) => void
 }) {
+  const { t } = useTranslation("chat")
   const nav = (
     <SiblingNav
       nodes={siblings(allMessages, message)}
@@ -455,7 +462,7 @@ const MessageRow = memo(function MessageRow({
               <Button
                 variant="ghost"
                 size="icon-sm"
-                aria-label="Regenerate response"
+                aria-label={t("conversation.regenerate")}
                 className={reveal}
                 disabled={busy || !canSend}
                 onClick={() => onRegenerate(message)}
@@ -490,6 +497,7 @@ function SiblingNav({
   disabled: boolean
   onSelect: (nodeId: string) => void
 }) {
+  const { t } = useTranslation("chat")
   if (nodes.length < 2) return null
   const index = nodes.findIndex((node) => node.id === currentId)
   // With no current node (index -1), previous goes to the last and next to the first.
@@ -500,7 +508,7 @@ function SiblingNav({
       <Button
         variant="ghost"
         size="icon-sm"
-        aria-label="Previous version"
+        aria-label={t("conversation.previousVersion")}
         disabled={disabled || index === 0}
         onClick={() => go(index - 1)}
       >
@@ -512,7 +520,7 @@ function SiblingNav({
       <Button
         variant="ghost"
         size="icon-sm"
-        aria-label="Next version"
+        aria-label={t("conversation.nextVersion")}
         disabled={disabled || index === nodes.length - 1}
         onClick={() => go(index + 1)}
       >
@@ -535,6 +543,7 @@ function UserMessage({
   canEdit: boolean
   onEdit: (message: MessageNode, content: string) => void
 }) {
+  const { t } = useTranslation(["chat", "common"])
   const [draft, setDraft] = useState<string | null>(null)
   const field = useRef<HTMLTextAreaElement>(null)
   const editing = draft !== null
@@ -551,7 +560,7 @@ function UserMessage({
       {draft === null ? (
         <article className="ml-auto max-w-[85%] rounded-xl bg-muted p-3">
           <h2 className="mb-1 text-xs font-medium text-muted-foreground">
-            You
+            {t("conversation.you")}
           </h2>
           <p className="whitespace-pre-wrap wrap-break-word">
             {message.content}
@@ -561,7 +570,7 @@ function UserMessage({
         <div className="flex flex-col gap-2">
           <Textarea
             ref={field}
-            aria-label="Edit message"
+            aria-label={t("conversation.editMessage")}
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
             onKeyDown={(event) => {
@@ -574,13 +583,13 @@ function UserMessage({
           />
           <div className="flex items-center justify-end gap-2">
             <p className="mr-auto text-xs text-muted-foreground">
-              Saved as a new version; the original stays available.
+              {t("conversation.editHint")}
             </p>
             <Button variant="outline" onClick={() => setDraft(null)}>
-              Cancel
+              {t("common:cancel")}
             </Button>
             <Button disabled={!draft.trim() || disabled} onClick={submit}>
-              Save &amp; submit
+              {t("conversation.saveAndSubmit")}
             </Button>
           </div>
         </div>
@@ -591,7 +600,7 @@ function UserMessage({
         <Button
           variant="ghost"
           size="icon-sm"
-          aria-label="Edit message"
+          aria-label={t("conversation.editMessage")}
           className={reveal}
           disabled={disabled || !canEdit || draft !== null}
           onClick={() => setDraft(message.content)}
@@ -604,6 +613,7 @@ function UserMessage({
 }
 
 function CopyButton({ text, className }: { text: string; className?: string }) {
+  const { t } = useTranslation("chat")
   const [copied, setCopied] = useState(false)
   const timer = useRef<number>(undefined)
   useEffect(() => () => window.clearTimeout(timer.current), [])
@@ -621,7 +631,9 @@ function CopyButton({ text, className }: { text: string; className?: string }) {
     <Button
       variant="ghost"
       size="icon-sm"
-      aria-label={copied ? "Copied" : "Copy message"}
+      aria-label={t(
+        copied ? "conversation.copied" : "conversation.copyMessage"
+      )}
       className={copied ? undefined : className}
       onClick={() => void copy()}
     >
@@ -631,13 +643,16 @@ function CopyButton({ text, className }: { text: string; className?: string }) {
 }
 
 /** "Thought for 12s" when the reply recorded its thinking time. */
-function thoughtFor(message: Row) {
+function thoughtFor(message: Row, t: TFunction<"chat">) {
   const ms = "reasoning_ms" in message ? message.reasoning_ms : undefined
-  if (ms == null) return "Thinking"
+  if (ms == null) return t("conversation.thinking")
   const secs = Math.max(1, Math.round(ms / 1000))
   return secs < 60
-    ? `Thought for ${secs}s`
-    : `Thought for ${Math.floor(secs / 60)}m ${secs % 60}s`
+    ? t("conversation.thoughtForSeconds", { seconds: secs })
+    : t("conversation.thoughtForMinutes", {
+        minutes: Math.floor(secs / 60),
+        seconds: secs % 60,
+      })
 }
 
 function AssistantMessage({
@@ -651,6 +666,7 @@ function AssistantMessage({
   failed?: boolean
   actions?: ReactNode
 }) {
+  const { t } = useTranslation("chat")
   // Open while the model is thinking; collapse once the answer starts or the stream ends.
   const thinking = isPending && !message.content.trim()
   const [open, setOpen] = useState(thinking)
@@ -666,9 +682,11 @@ function AssistantMessage({
   }, [thinking, message.reasoning])
   return (
     <article
-      aria-label={
-        failed ? "Incomplete assistant response" : "Assistant response"
-      }
+      aria-label={t(
+        failed
+          ? "conversation.incompleteResponse"
+          : "conversation.assistantResponse"
+      )}
       className="flex flex-col gap-3"
     >
       {message.reasoning && (
@@ -683,10 +701,10 @@ function AssistantMessage({
                 </TraceIcon>
                 <TraceTitle>
                   {failed
-                    ? "Thinking interrupted"
+                    ? t("conversation.thinkingInterrupted")
                     : thinking
-                      ? "Thinking…"
-                      : thoughtFor(message)}
+                      ? t("conversation.thinkingNow")
+                      : thoughtFor(message, t)}
                 </TraceTitle>
               </TraceLine>
             </TraceCollapsibleTrigger>
@@ -720,7 +738,7 @@ function AssistantMessage({
       )}
       {failed && (
         <p className="text-sm text-muted-foreground">
-          Incomplete response. This output is not included when you retry.
+          {t("conversation.incompleteNotice")}
         </p>
       )}
     </article>

@@ -5,6 +5,7 @@ import {
   LoaderCircleIcon,
   PlusIcon,
 } from "lucide-react"
+import { useTranslation } from "@/src/i18n"
 import { Button } from "@/src/components/ui/button"
 import {
   DropdownMenu,
@@ -41,9 +42,10 @@ export function ProviderList({
   /** Without a template, a blank preset is added. */
   onAdd: (template?: Omit<ProviderPreset, "id">) => void
 }) {
+  const { t } = useTranslation("provider")
   return (
     <nav
-      aria-label="Providers"
+      aria-label={t("listLabel")}
       className="flex shrink-0 flex-col gap-2 md:w-60"
     >
       <ul className="flex flex-col gap-1">
@@ -63,12 +65,12 @@ export function ProviderList({
         <DropdownMenuTrigger asChild>
           <Button variant="outline" size="sm">
             <PlusIcon />
-            Add provider
+            {t("add")}
             <ChevronDownIcon data-icon="inline-end" />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="min-w-56">
-          <DropdownMenuLabel>Local</DropdownMenuLabel>
+          <DropdownMenuLabel>{t("local")}</DropdownMenuLabel>
           {providerTemplates
             .filter((t) => t.local)
             .map((template) => (
@@ -79,7 +81,7 @@ export function ProviderList({
               />
             ))}
           <DropdownMenuSeparator />
-          <DropdownMenuLabel>Cloud</DropdownMenuLabel>
+          <DropdownMenuLabel>{t("cloud")}</DropdownMenuLabel>
           {providerTemplates
             .filter((t) => !t.local)
             .map((template) => (
@@ -91,14 +93,11 @@ export function ProviderList({
             ))}
           <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={() => onAdd()}>
-            Custom endpoint…
+            {t("custom")}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      <p className="px-1 text-xs text-muted-foreground">
-        Any OpenAI-compatible endpoint. Models from every provider are listed in
-        the model picker.
-      </p>
+      <p className="px-1 text-xs text-muted-foreground">{t("listHint")}</p>
     </nav>
   )
 }
@@ -116,6 +115,7 @@ function ProviderRow({
   isDefault: boolean
   onClick: () => void
 }) {
+  const { t } = useTranslation("provider")
   const view = providerModelsView(useModelsStore(), preset)
   const hasKey = useHasApiKey(preset.id)
   const url = preset.baseUrl.trim()
@@ -131,11 +131,11 @@ function ProviderRow({
         {hasKey && (
           <KeyRoundIcon
             className="size-3 text-muted-foreground"
-            aria-label="API key saved"
+            aria-label={t("apiKeySaved")}
           />
         )}
-        {inUse && <Badge>In use</Badge>}
-        {isDefault && <Badge>Default</Badge>}
+        {inUse && <Badge>{t("inUse")}</Badge>}
+        {isDefault && <Badge>{t("default")}</Badge>}
       </span>
       <span className="flex min-w-0 items-center gap-1 text-xs font-normal text-muted-foreground">
         {view.loading ? (
@@ -145,10 +145,13 @@ function ProviderRow({
         ) : null}
         <span className="truncate">
           {!url
-            ? "No base URL"
+            ? t("noBaseUrl")
             : view.loading || view.error
               ? host(url)
-              : `${host(url)} · ${view.models.length} models`}
+              : t("hostAndModels", {
+                  host: host(url),
+                  count: view.models.length,
+                })}
         </span>
       </span>
     </Button>

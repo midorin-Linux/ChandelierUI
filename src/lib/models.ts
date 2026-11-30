@@ -1,3 +1,4 @@
+import { i18n } from "../i18n/index.ts"
 import type { ApiModel, ProviderPreset } from "../types/chat.ts"
 
 /** The last list fetched for one provider; it belongs to that provider's `baseUrl`. */
@@ -32,14 +33,14 @@ export function providerModelsView(
   const loading = url !== "" && (!current || entry.isLoading)
   const error = url && current ? entry.error : null
   const status = !url
-    ? "Enter a base URL to load models."
+    ? i18n.t("models:status.enterUrl")
     : loading
-      ? "Loading models…"
+      ? i18n.t("models:status.loading")
       : error
         ? error
         : models.length === 0
-          ? "The provider returned no models."
-          : `${models.length} models`
+          ? i18n.t("models:status.empty")
+          : i18n.t("modelCount", { count: models.length })
   return { models, loading, error, status }
 }
 
@@ -59,7 +60,7 @@ export function modelsView(
     ? preferredModel
     : (view.models[0]?.id ?? "")
   const modelsStatus = !preset
-    ? "Add a provider in Settings to load models."
+    ? i18n.t("models:status.addProvider")
     : view.status
   return {
     models: view.models,

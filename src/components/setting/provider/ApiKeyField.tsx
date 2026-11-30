@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react"
+import { useTranslation } from "@/src/i18n"
 import { EyeIcon, EyeOffIcon, KeyRoundIcon } from "lucide-react"
 import { Button } from "@/src/components/ui/button"
 import {
@@ -28,6 +29,7 @@ export function ApiKeyField({
   providerId: string
   onChanged: () => void
 }) {
+  const { t } = useTranslation(["provider", "common"])
   const [input, setInput] = useState("")
   const [visible, setVisible] = useState(false)
   const [editing, setEditing] = useState(false)
@@ -67,7 +69,7 @@ export function ApiKeyField({
   return (
     <Field data-invalid={error !== null || undefined}>
       <FieldLabel htmlFor={showInput ? "provider-api-key" : undefined}>
-        API Key
+        {t("apiKey.label")}
       </FieldLabel>
       {showInput ? (
         <div className="flex gap-2">
@@ -77,7 +79,7 @@ export function ApiKeyField({
               type={visible ? "text" : "password"}
               autoComplete="off"
               spellCheck={false}
-              placeholder={hasKey ? "New key" : "Optional for local endpoints"}
+              placeholder={t(hasKey ? "apiKey.newKey" : "apiKey.optional")}
               aria-describedby="provider-api-key-status"
               disabled={!desktop || busy}
               value={input}
@@ -97,7 +99,7 @@ export function ApiKeyField({
             <InputGroupAddon align="inline-end">
               <InputGroupButton
                 size="icon-xs"
-                aria-label={visible ? "Hide key" : "Show key"}
+                aria-label={t(visible ? "apiKey.hide" : "apiKey.show")}
                 aria-pressed={visible}
                 onClick={() => setVisible(!visible)}
               >
@@ -106,7 +108,7 @@ export function ApiKeyField({
             </InputGroupAddon>
           </InputGroup>
           <Button disabled={!input.trim() || busy} onClick={save}>
-            Save
+            {t("common:save")}
           </Button>
           {editing && (
             <Button
@@ -117,22 +119,20 @@ export function ApiKeyField({
                 setInput("")
               }}
             >
-              Cancel
+              {t("common:cancel")}
             </Button>
           )}
         </div>
       ) : confirmingDelete ? (
         <div className="flex items-center gap-2 rounded-md border border-destructive/40 px-3 py-1.5 text-sm">
-          <span className="flex-1">
-            Remove the key from the system keyring?
-          </span>
+          <span className="flex-1">{t("apiKey.confirmRemove")}</span>
           <Button
             size="sm"
             variant="ghost"
             disabled={busy}
             onClick={() => setConfirmingDelete(false)}
           >
-            Cancel
+            {t("common:cancel")}
           </Button>
           <Button
             size="sm"
@@ -140,7 +140,7 @@ export function ApiKeyField({
             disabled={busy}
             onClick={() => void run(() => deleteApiKey(providerId), false)}
           >
-            {busy ? "Removing…" : "Remove"}
+            {t(busy ? "common:removing" : "common:remove")}
           </Button>
         </div>
       ) : (
@@ -150,7 +150,7 @@ export function ApiKeyField({
             ••••••••
           </span>
           <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
-            Replace
+            {t("apiKey.replace")}
           </Button>
           <Button
             size="sm"
@@ -158,7 +158,7 @@ export function ApiKeyField({
             className="text-destructive hover:text-destructive"
             onClick={() => setConfirmingDelete(true)}
           >
-            Remove
+            {t("common:remove")}
           </Button>
         </div>
       )}
@@ -166,13 +166,15 @@ export function ApiKeyField({
         <FieldError id="provider-api-key-status">{error}</FieldError>
       ) : (
         <FieldDescription id="provider-api-key-status" role="status">
-          {!desktop
-            ? "API keys need the desktop app's system keyring."
-            : hasKey === null
-              ? "Checking…"
-              : hasKey
-                ? "Saved in the system keyring. It is never shown again."
-                : "Stored in the system keyring, never in settings files."}
+          {t(
+            !desktop
+              ? "apiKey.desktopOnly"
+              : hasKey === null
+                ? "apiKey.checking"
+                : hasKey
+                  ? "apiKey.saved"
+                  : "apiKey.storage"
+          )}
         </FieldDescription>
       )}
     </Field>

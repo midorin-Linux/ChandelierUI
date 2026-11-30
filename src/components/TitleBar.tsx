@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react"
+import { useTranslation } from "@/src/i18n"
 import {
   CopyIcon,
   MinusIcon,
@@ -42,12 +43,13 @@ function CaptionButton({
 
 // Height matches the sidebar header (`h-10` in AppSidebar.tsx).
 export function TitleBar({ children }: { children?: ReactNode }) {
+  const { t } = useTranslation(["common", "chat"])
   const [maximized, setMaximized] = useState(false)
   const title = useSession((s) =>
     s.activeId === null
-      ? "New chat"
+      ? t("chat:newChat")
       : s.sessions.find((session) => session.id === s.activeId)?.title ||
-        "Untitled"
+        t("untitled")
   )
 
   useEffect(() => {
@@ -76,18 +78,18 @@ export function TitleBar({ children }: { children?: ReactNode }) {
         {desktop && (
           <>
             <CaptionButton
-              label="Minimize"
+              label={t("window.minimize")}
               icon={MinusIcon}
               onClick={() => void getCurrentWindow().minimize()}
             />
             <CaptionButton
-              label={maximized ? "Restore" : "Maximize"}
+              label={t(maximized ? "window.restore" : "window.maximize")}
               icon={maximized ? CopyIcon : SquareIcon}
               onClick={() => void getCurrentWindow().toggleMaximize()}
             />
             <CaptionButton
               close
-              label="Close"
+              label={t("window.close")}
               icon={XIcon}
               onClick={() => void getCurrentWindow().close()}
             />

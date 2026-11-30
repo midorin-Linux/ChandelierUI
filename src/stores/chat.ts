@@ -8,6 +8,7 @@ import {
   exportFile,
   storage,
 } from "@/src/lib/api"
+import { i18n, useTranslation } from "@/src/i18n"
 import { chatToMarkdown } from "@/src/lib/chatMarkdown"
 import { emptyMetrics, toAttemptRequest } from "@/src/lib/analysis"
 import {
@@ -147,6 +148,8 @@ export function useChatContext(): ChatContext {
   const providerIdSaved = useSession((s) => s.data.provider_id)
   const model = useSession((s) => s.data.model)
   const lists = useModelsStore()
+  // The context holds translated labels, so a language change derives it again.
+  const { language } = useTranslation().i18n
   return useMemo(
     () =>
       deriveContext(
@@ -155,7 +158,8 @@ export function useChatContext(): ChatContext {
         { provider_id: providerIdSaved, model },
         lists
       ),
-    [presets, defaults, providerIdSaved, model, lists]
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- see `language` above
+    [presets, defaults, providerIdSaved, model, lists, language]
   )
 }
 
@@ -379,7 +383,7 @@ async function exclusive(task: () => Promise<void>) {
 }
 
 const cannotSend = (context: ChatContext) =>
-  `Cannot send: ${context.modelsStatus} Open Provider settings, confirm the URL with Enter or Refresh, and select a model.`
+  i18n.t("chat:status.cannotSend", { status: context.modelsStatus })
 
 /** `node` is the user message to commit first; a retry passes `null` and resends from the head. */
 function submit(headId: string, node: MessageNode | null) {
@@ -575,7 +579,7 @@ export function refreshAllModels() {
 
 /** Display name; an emptied name is kept as is but shown as "Untitled". */
 export const presetLabel = (preset: ProviderPreset) =>
-  preset.name.trim() || "Untitled"
+  preset.name.trim() || i18n.t("untitled")
 
 /** Only called when the URL is confirmed (Enter / blur / close). */
 export function setPresetUrl(id: string, url: string) {
@@ -593,7 +597,10 @@ export function renamePreset(id: string, name: string) {
  * The first preset also becomes the default provider.
  */
 export function addPreset(
-  template: Omit<ProviderPreset, "id"> = { name: "New provider", baseUrl: "" }
+  template: Omit<ProviderPreset, "id"> = {
+    name: i18n.t("provider:newName"),
+    baseUrl: "",
+  }
 ) {
   const { presets, defaults } = useSettingsStore.getState()
   const preset = {

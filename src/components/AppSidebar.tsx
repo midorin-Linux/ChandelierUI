@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { useTranslation } from "@/src/i18n"
 import {
   FileDownIcon,
   LoaderCircleIcon,
@@ -48,6 +49,7 @@ import {
 import type { SessionSummary } from "@/src/types/session"
 
 export function AppSidebar({ onOpenSettings }: { onOpenSettings: () => void }) {
+  const { t } = useTranslation(["chat", "common"])
   const sessions = useSession((s) => s.sessions)
   const activeId = useSession((s) => s.activeId)
   const disabled = !useCanSwitch()
@@ -73,26 +75,29 @@ export function AppSidebar({ onOpenSettings }: { onOpenSettings: () => void }) {
       if (!undone) onDelete(session.id)
       setHidden((ids) => ids.filter((id) => id !== session.id))
     }
-    toast(`Deleted “${session.title || "Untitled"}”`, {
-      description: "Its analysis data is deleted too.",
-      action: {
-        label: "Undo",
-        onClick: () => {
-          undone = true
-          settle()
+    toast(
+      t("sidebar.deleted", { title: session.title || t("common:untitled") }),
+      {
+        description: t("sidebar.deletedDescription"),
+        action: {
+          label: t("sidebar.undo"),
+          onClick: () => {
+            undone = true
+            settle()
+          },
         },
-      },
-      onDismiss: settle,
-      onAutoClose: settle,
-    })
+        onDismiss: settle,
+        onAutoClose: settle,
+      }
+    )
   }
 
   async function exportMarkdown(session: SessionSummary) {
     try {
       const path = await exportSessionMarkdown(session)
-      toast.success("Exported Markdown", { description: path })
+      toast.success(t("sidebar.exported"), { description: path })
     } catch (cause) {
-      toast.error("Could not export Markdown", {
+      toast.error(t("sidebar.exportFailed"), {
         description: errorMessage(cause),
       })
     }
@@ -124,33 +129,33 @@ export function AppSidebar({ onOpenSettings }: { onOpenSettings: () => void }) {
               <SidebarMenuItem>
                 <SidebarMenuButton disabled={disabled} onClick={onNew}>
                   <PlusIcon />
-                  <span>New chat</span>
+                  <span>{t("newChat")}</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
               <SidebarMenuItem>
                 <SidebarMenuButton
-                  tooltip="Search chats"
+                  tooltip={t("searchChats")}
                   onClick={() => setSearching(true)}
                 >
                   <SearchIcon />
-                  <span>Search chats</span>
+                  <span>{t("searchChats")}</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
             </SidebarMenu>
           </SidebarGroup>
           {groups.map((group) => (
             <SidebarGroup
-              key={group.label}
+              key={group.id}
               className="group-data-[collapsible=icon]:hidden"
             >
-              <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
+              <SidebarGroupLabel>{t(`groups.${group.id}`)}</SidebarGroupLabel>
               <SidebarMenu>
                 {group.sessions.map((session) => (
                   <SidebarMenuItem key={session.id}>
                     {renamingId === session.id ? (
                       <Input
                         ref={(node) => node?.focus()}
-                        aria-label="Chat title"
+                        aria-label={t("sidebar.chatTitle")}
                         defaultValue={session.title}
                         onBlur={(event) => {
                           // Enter/Escape already finished; unmounting may blur again.
@@ -185,18 +190,18 @@ export function AppSidebar({ onOpenSettings }: { onOpenSettings: () => void }) {
                           {session.id === streamingId && (
                             <LoaderCircleIcon
                               className="animate-spin text-muted-foreground"
-                              aria-label="Generating a reply"
+                              aria-label={t("common:generatingReply")}
                             />
                           )}
                           <span className="truncate">
-                            {session.title || "Untitled"}
+                            {session.title || t("common:untitled")}
                           </span>
                         </SidebarMenuButton>
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
                             <SidebarMenuAction
                               showOnHover
-                              aria-label="Chat actions"
+                              aria-label={t("sidebar.chatActions")}
                             >
                               <MoreHorizontalIcon />
                             </SidebarMenuAction>
@@ -206,21 +211,21 @@ export function AppSidebar({ onOpenSettings }: { onOpenSettings: () => void }) {
                               onSelect={() => setRenamingId(session.id)}
                             >
                               <PencilIcon />
-                              Rename
+                              {t("sidebar.rename")}
                               <DropdownMenuShortcut>F2</DropdownMenuShortcut>
                             </DropdownMenuItem>
                             <DropdownMenuItem
                               onSelect={() => void exportMarkdown(session)}
                             >
                               <FileDownIcon />
-                              Export Markdown
+                              {t("sidebar.exportMarkdown")}
                             </DropdownMenuItem>
                             <DropdownMenuItem
                               disabled={disabled || session.id === streamingId}
                               onSelect={() => remove(session)}
                             >
                               <Trash2Icon />
-                              Delete
+                              {t("common:delete")}
                             </DropdownMenuItem>
                           </DropdownMenuContent>
                         </DropdownMenu>

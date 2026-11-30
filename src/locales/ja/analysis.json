@@ -1,0 +1,173 @@
+{
+  "title": "分析",
+  "units": {
+    "ms": "ms",
+    "s": "s",
+    "tps": "tps",
+    "tokens": "tokens",
+    "tokensPerSecond": "tokens/s",
+    "charactersPerSecond": "文字/s",
+    "msPerToken": "ms/token"
+  },
+  "location": {
+    "local": "ローカル (ループバック)",
+    "external": "外部"
+  },
+  "moreDetails": "詳細",
+  "aboutMetric": "{{label}}について",
+  "aboutUsual": "「通常」について",
+  "comparison": {
+    "higher": "通常より{{percent}}%高い",
+    "lower": "通常より{{percent}}%低い",
+    "faster": "通常より{{percent}}%速い",
+    "slower": "通常より{{percent}}%遅い"
+  },
+  "trendNeedsTwo": "同じモデルで成功した試行が2回以上必要です。",
+  "showAttempt": "試行「{{label}}」を表示",
+  "modelTable": {
+    "title": "このセッションのモデル",
+    "model": "モデル",
+    "attempts": "試行回数",
+    "errorRate": "エラー率",
+    "ttft": "TTFT 中央値 / p95",
+    "tps": "TPS 中央値 / p95",
+    "cost": "費用"
+  },
+  "price": {
+    "input": "入力価格 (USD / 1M tokens)",
+    "output": "出力価格 (USD / 1M tokens)",
+    "notSet": "未設定"
+  },
+  "exported": "{{format}}をエクスポートしました",
+  "exportFailed": "{{format}}をエクスポートできませんでした",
+  "contextUtilization": "コンテキスト使用率",
+  "result": {
+    "cancelled": "キャンセル",
+    "failed": "失敗",
+    "succeeded": "成功"
+  },
+  "kpi": {
+    "ttft": "TTFT",
+    "ttftHelp": "最初のトークンまでの時間: リクエスト送信から、最初に表示されるテキストまたは推論が届くまで。",
+    "e2e": "E2E レイテンシ",
+    "e2eHelp": "エンドツーエンドのレイテンシ: リクエスト送信から応答完了まで。",
+    "tps": "出力 TPS",
+    "tpsHelp": "1 秒あたりの出力トークン数。最初に表示された内容から終了までで計測します。",
+    "readingSpeed": "読む速さの約 {{multiple}} 倍",
+    "totalTokens": "合計トークン",
+    "totalTokensHelp": "プロバイダーが報告した入力トークンと出力トークンの合計。"
+  },
+  "usualNote": "「通常」は、このセッションで {{model}} を使って成功した他の {{count}} 回の試行の中央値です。",
+  "cancelledNotice": "ユーザーがキャンセル · エラーには数えません",
+  "timedOut": "タイムアウト",
+  "tabs": {
+    "overview": "概要",
+    "latency": "レイテンシ",
+    "throughput": "スループット",
+    "usage": "使用量",
+    "reliability": "信頼性",
+    "history": "履歴"
+  },
+  "snapshot": {
+    "title": "リクエストのスナップショット",
+    "model": "モデル",
+    "provider": "プロバイダー",
+    "location": "接続先",
+    "startedAt": "開始時刻",
+    "effort": "推論の強さ",
+    "baseUrl": "ベース URL",
+    "endpoint": "エンドポイントのパス"
+  },
+  "attemptResult": {
+    "title": "試行の結果",
+    "result": "結果",
+    "finishReason": "終了理由",
+    "error": "エラー",
+    "manualRetry": "手動再試行",
+    "httpStatus": "HTTP ステータス",
+    "timedOut": "タイムアウト",
+    "errorDetail": "エラーの詳細"
+  },
+  "latency": {
+    "connecting": "接続",
+    "waiting": "サーバー待ち",
+    "untilContent": "最初の表示内容まで",
+    "generating": "生成",
+    "title": "レイテンシ",
+    "ttft": "最初の表示内容までの時間 (TTFT)",
+    "e2e": "E2E レイテンシ",
+    "decode": "観測されたデコード時間",
+    "connection": "接続",
+    "ttfb": "最初のボディバイトまでの時間 (TTFB)",
+    "dns": "DNS",
+    "tcp": "TCP",
+    "tls": "TLS",
+    "prefill": "サーバーのプリフィル",
+    "serverDecode": "サーバーのデコード",
+    "note": "「接続」や「サーバー待ち」が遅い場合はネットワークまたはプロバイダーの混雑が、「生成」が遅い場合はモデルが原因と考えられます。時間はバックエンドの単調時計で計測しています。TTFT はプリフィルの計測値ではありません。"
+  },
+  "throughput": {
+    "stalled": "⚠ ストリームが停滞しました: 通常の間隔 {{gap}} に対し、最長の停止は {{pause}} でした。主な原因はプロバイダーの混雑か低速なネットワークです。",
+    "title": "スループットとトークンのタイミング",
+    "output": "出力スループット",
+    "textSpeed": "表示テキストの速度",
+    "vsReading": "読む速さとの比較",
+    "readerMultiple": "一般的な読者の約 {{multiple}} 倍",
+    "tpot": "出力トークンあたりの時間 (TPOT、算出値)",
+    "chunkMean": "チャンク間隔: 平均",
+    "chunkMax": "チャンク間隔: 最大",
+    "chunkStddev": "チャンク間隔: 標準偏差",
+    "note": "TPS は、API が報告した出力トークン数 (推論を含む場合あり) を、最初の表示内容以降の観測時間で割ったものです。TPOT はその時間を「出力トークン数 − 1」で割ったものです。SSE チャンクには複数のトークンが含まれることがあるため、チャンク間隔はトークンごとのレイテンシではありません。読む速さは毎分約 250 語 (≈ 5 tokens/s) と仮定しています。"
+  },
+  "usage": {
+    "input": "入力",
+    "cachedInput": "キャッシュ済み入力",
+    "reasoning": "推論",
+    "answer": "回答",
+    "title": "使用量とコンテキスト",
+    "inputTokens": "入力トークン",
+    "outputTokens": "出力トークン",
+    "reasoningTokens": "推論トークン",
+    "answerTokens": "回答トークン (出力 − 推論)",
+    "totalTokens": "合計トークン",
+    "cacheHitRate": "キャッシュヒット率 (キャッシュ済み / 入力)",
+    "contextUtilization": "コンテキスト使用率 (入力 / 既知の最大値)",
+    "cachedTokens": "キャッシュ済み入力トークン",
+    "contextMax": "既知のモデルのコンテキスト最大値",
+    "note": "使用量は API が報告した値で、ローカルでの推定値ではありません。値がない場合は 0 ではなく不明を意味します。プロバイダーが推論トークンを報告しない場合、「≥」はストリームから数えた下限値を示します。コンテキスト使用率にはモデルの最大値が判明している必要があります。"
+  },
+  "cost": {
+    "title": "推定費用",
+    "attempt": "この試行",
+    "session": "このセッションの {{model}}",
+    "note": "費用を推定するには、このモデルの価格を入力してください。価格は {{model}} 用にこのデバイスに保存されます。キャッシュ済み入力は通常の入力として計算するため、キャッシュ割引のあるプロバイダーでは表示より安くなります。"
+  },
+  "history": {
+    "ttft": "TTFT の推移 · {{model}}",
+    "tps": "出力 TPS の推移 · {{model}}",
+    "pointsNote": "各点は成功した試行です。選択すると詳細を表示します。",
+    "tableNote": "中央値と p95 は成功した試行から、エラー率はキャンセルを除くすべての完了した試行から算出します。"
+  },
+  "reliability": {
+    "title": "信頼性 — このセッションで完了したすべての試行",
+    "count": "試行回数",
+    "errors": "エラー",
+    "errorRate": "エラー率",
+    "cancelled": "キャンセル",
+    "timeouts": "タイムアウト",
+    "timeoutRate": "タイムアウト率",
+    "retries": "再試行回数",
+    "http429": "HTTP 429 の回数",
+    "http5xx": "HTTP 5xx の回数",
+    "note": "割合は、失敗を含む完了したすべての試行から算出し、キャンセルしたものは除きます。再試行はユーザーが開始したものです。自動再試行やフォールバックは行いません。"
+  },
+  "pending": "リクエストを処理中です。以下の計測値は完了した試行のもので、処理中のリクエストは含みません。",
+  "empty": "まだ計測値がありません。メッセージを送信すると、試行ごとのレイテンシ、スループット、使用量が表示されます。",
+  "attemptHistory": "試行履歴",
+  "latestAttempt": "最新の完了した試行 (#{{id}})",
+  "attemptOption": "#{{id}} · {{time}} · {{status}}",
+  "snapshotNote": "試行 #{{id}} の保存済みスナップショットを表示しています。現在のリクエストを編集しても、これらの計測値は変わりません。",
+  "exportCsv": "CSV をエクスポート",
+  "exportJson": "JSON をエクスポート",
+  "requestJson": "リクエスト JSON (現在のエディターのプレビューのみ — 保存された試行ではありません)"
+}

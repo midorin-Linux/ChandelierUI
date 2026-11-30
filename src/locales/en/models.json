@@ -1,0 +1,32 @@
+{
+  "search": "Search models",
+  "searchWithProviders": "Search models or providers",
+  "clearSearch": "Clear search",
+  "collapseAll": "Collapse all",
+  "expandAll": "Expand all",
+  "refreshAll": "Refresh all providers",
+  "refreshProvider": "Refresh {{name}}",
+  "noProviders": "No providers yet.",
+  "matchCount_one": "{{matched}} of {{count}} model match",
+  "matchCount_other": "{{matched}} of {{count}} models match",
+  "fromProviders_one": "{{count}} model from {{providers}} providers",
+  "fromProviders_other": "{{count}} models from {{providers}} providers",
+  "noMatch": "No models match \"{{query}}\".",
+  "seeErrorAbove": "No models: see the connection error above.",
+  "showMore": "Show {{count}} more",
+  "status": {
+    "enterUrl": "Enter a base URL to load models.",
+    "loading": "Loading models…",
+    "empty": "The provider returned no models.",
+    "addProvider": "Add a provider in Settings to load models."
+  },
+  "dialog": {
+    "title": "Select model",
+    "models": "Models",
+    "manageProviders": "Manage providers",
+    "systemPrompt": "System prompt for this chat",
+    "systemPromptHint": "Applies to this chat only. New chats start with the default from <link>Chat defaults</link>.",
+    "systemPromptPlaceholder": "You are a helpful assistant.",
+    "effort": "Effort"
+  }
+}

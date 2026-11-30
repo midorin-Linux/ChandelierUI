@@ -1,0 +1,84 @@
+{
+  "newChat": "新しいチャット",
+  "searchChats": "チャットを検索",
+  "sidebar": {
+    "chatTitle": "チャットのタイトル",
+    "chatActions": "チャットの操作",
+    "rename": "名前を変更",
+    "exportMarkdown": "Markdown をエクスポート",
+    "deleted": "「{{title}}」を削除しました",
+    "deletedDescription": "分析データも削除されます。",
+    "undo": "元に戻す",
+    "exported": "Markdown をエクスポートしました",
+    "exportFailed": "Markdown をエクスポートできませんでした"
+  },
+  "groups": {
+    "today": "今日",
+    "yesterday": "昨日",
+    "previous7Days": "過去 7 日間",
+    "previous30Days": "過去 30 日間",
+    "older": "それ以前"
+  },
+  "search": {
+    "description": "入力してタイトルでチャットを絞り込み、選んで開きます。",
+    "placeholder": "タイトルで検索",
+    "noChats": "チャットがまだありません。",
+    "noMatches": "一致するチャットはありません。"
+  },
+  "composer": {
+    "placeholder": "メッセージを入力...",
+    "label": "メッセージ",
+    "modelButton": "モデル: {{model}}、推論の強さ {{effort}}。変更",
+    "noModel": "なし",
+    "selectModel": "モデルを選択",
+    "send": "送信",
+    "providerDeleted": "このセッションのプロバイダーは削除されました。代わりに既定のプロバイダーを使用します。"
+  },
+  "empty": {
+    "addProviderTitle": "プロバイダーを追加して始めましょう",
+    "addProviderDescription": "ローカルでもクラウドでも、OpenAI 互換のエンドポイントに接続できます。",
+    "chooseModelTitle": "モデルを選択",
+    "chooseModelDescription": "下のメッセージ欄にあるモデルボタンから選んでください。",
+    "startTitle": "会話を始める",
+    "startDescription": "チャットはこのデバイスに保存されます。Enter で送信、Shift+Enter で改行します。",
+    "addProvider": "プロバイダーを追加"
+  },
+  "status": {
+    "receiving": "応答を受信中…",
+    "waiting": "モデルを待機中…",
+    "messagesKept": "送信したメッセージは保持されています。{{hint}}",
+    "retryNeedsModel": "再試行するには、プロバイダー設定を開いてモデルを選択してください。",
+    "generalSettings": "一般設定",
+    "providerSettings": "プロバイダー設定",
+    "noResponse": "まだ応答がありません。",
+    "noResponseNeedsModel": "まだ応答がありません。プロバイダー設定を開いてモデルを選択してください。",
+    "cannotSend": "送信できません: {{status}} プロバイダー設定を開き、Enter または更新で URL を確定してから、モデルを選択してください。"
+  },
+  "conversation": {
+    "label": "会話",
+    "scrollToLatest": "最新へスクロール",
+    "regenerate": "応答を再生成",
+    "previousVersion": "前のバージョン",
+    "nextVersion": "次のバージョン",
+    "you": "あなた",
+    "editMessage": "メッセージを編集",
+    "editHint": "新しいバージョンとして保存され、元のメッセージも残ります。",
+    "saveAndSubmit": "保存して送信",
+    "copied": "コピーしました",
+    "copyMessage": "メッセージをコピー",
+    "thinking": "思考",
+    "thinkingNow": "思考中…",
+    "thoughtForSeconds": "{{seconds}} 秒間思考",
+    "thoughtForMinutes": "{{minutes}} 分 {{seconds}} 秒間思考",
+    "thinkingInterrupted": "思考が中断されました",
+    "assistantResponse": "アシスタントの応答",
+    "incompleteResponse": "不完全なアシスタントの応答",
+    "incompleteNotice": "不完全な応答です。この出力は再試行時に含まれません。"
+  },
+  "image": {
+    "label": "画像",
+    "placeholder": "[画像]",
+    "placeholderWithAlt": "[画像: {{alt}}]",
+    "loadFrom": "{{label}} · {{host}} から読み込む"
+  }
+}

@@ -23,23 +23,23 @@ const sessions = [
 test("groups by local day of the last update", () => {
   assert.deepEqual(
     groupSessions(sessions, "", now).map((g) => [
-      g.label,
+      g.id,
       g.sessions.map((s) => s.id),
     ]),
     [
-      ["Today", ["a"]],
-      ["Yesterday", ["b"]],
-      ["Previous 7 days", ["c"]],
-      ["Previous 30 days", ["d"]],
-      ["Older", ["e"]],
+      ["today", ["a"]],
+      ["yesterday", ["b"]],
+      ["previous7Days", ["c"]],
+      ["previous30Days", ["d"]],
+      ["older", ["e"]],
     ]
   )
 })
 
 test("filters titles case-insensitively and drops empty groups", () => {
   assert.deepEqual(
-    groupSessions(sessions, "  RUST ", now).map((g) => g.label),
-    ["Today", "Previous 30 days"]
+    groupSessions(sessions, "  RUST ", now).map((g) => g.id),
+    ["today", "previous30Days"]
   )
   // An empty title is searched as it is shown.
   assert.equal(groupSessions(sessions, "untitled", now)[0].sessions[0].id, "b")

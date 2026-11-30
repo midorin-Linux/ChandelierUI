@@ -1,4 +1,5 @@
 import { useId, useState } from "react"
+import { useTranslation } from "@/src/i18n"
 import {
   CheckIcon,
   ChevronRightIcon,
@@ -57,6 +58,7 @@ export function ModelBrowser({
   errorShownElsewhere?: boolean
   className?: string
 }) {
+  const { t } = useTranslation(["models", "common"])
   const lists = useModelsStore()
   const [query, setQuery] = useState("")
   // Groups the user opened or closed; the rest use `defaultOpen`.
@@ -102,10 +104,8 @@ export function ModelBrowser({
             id={searchId}
             type="search"
             className="[&::-webkit-search-cancel-button]:hidden"
-            aria-label="Search models"
-            placeholder={
-              several ? "Search models or providers" : "Search models"
-            }
+            aria-label={t("search")}
+            placeholder={t(several ? "searchWithProviders" : "search")}
             autoComplete="off"
             spellCheck={false}
             // eslint-disable-next-line jsx-a11y/no-autofocus -- the dialog opens to pick a model
@@ -128,7 +128,7 @@ export function ModelBrowser({
             <InputGroupAddon align="inline-end">
               <InputGroupButton
                 size="icon-xs"
-                aria-label="Clear search"
+                aria-label={t("clearSearch")}
                 onClick={() => setQuery("")}
               >
                 <XIcon />
@@ -141,8 +141,8 @@ export function ModelBrowser({
             <Button
               size="icon-sm"
               variant="ghost"
-              aria-label={allOpen ? "Collapse all" : "Expand all"}
-              title={allOpen ? "Collapse all" : "Expand all"}
+              aria-label={t(allOpen ? "collapseAll" : "expandAll")}
+              title={t(allOpen ? "collapseAll" : "expandAll")}
               disabled={searching}
               onClick={() =>
                 setOpen(
@@ -155,8 +155,8 @@ export function ModelBrowser({
             <Button
               size="icon-sm"
               variant="ghost"
-              aria-label="Refresh all providers"
-              title="Refresh all providers"
+              aria-label={t("refreshAll")}
+              title={t("refreshAll")}
               onClick={refreshAllModels}
             >
               <RotateCwIcon />
@@ -166,17 +166,20 @@ export function ModelBrowser({
       </div>
       <p role="status" className="px-1 text-xs text-muted-foreground">
         {presets.length === 0
-          ? "No providers yet."
+          ? t("noProviders")
           : searching
-            ? `${matched} of ${total} models match`
+            ? t("matchCount", { matched, count: total })
             : several
-              ? `${total} models from ${presets.length} providers`
+              ? t("fromProviders", {
+                  count: total,
+                  providers: presets.length,
+                })
               : null}
       </p>
       <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto pr-1">
         {searching && visible.length === 0 && (
           <p className="px-1 py-2 text-sm text-muted-foreground">
-            No models match &quot;{query.trim()}&quot;.
+            {t("noMatch", { query: query.trim() })}
           </p>
         )}
         {visible.map(({ preset, view, matches }) => {
@@ -207,12 +210,12 @@ export function ModelBrowser({
                       {view.loading ? (
                         <LoaderCircleIcon
                           className="animate-spin"
-                          aria-label="Loading"
+                          aria-label={t("common:loading")}
                         />
                       ) : view.error ? (
                         <CircleAlertIcon
                           className="text-destructive"
-                          aria-label="Error"
+                          aria-label={t("common:error")}
                         />
                       ) : (
                         <span className="tabular-nums">
@@ -227,8 +230,10 @@ export function ModelBrowser({
                 <Button
                   size="icon-xs"
                   variant="ghost"
-                  aria-label={`Refresh ${presetLabel(preset)}`}
-                  title="Refresh"
+                  aria-label={t("refreshProvider", {
+                    name: presetLabel(preset),
+                  })}
+                  title={t("common:refresh")}
                   disabled={view.loading || !preset.baseUrl.trim()}
                   onClick={() => refreshModels(preset.id)}
                 >
@@ -246,7 +251,7 @@ export function ModelBrowser({
                     )}
                   >
                     {view.error && errorShownElsewhere
-                      ? "No models: see the connection error above."
+                      ? t("seeErrorAbove")
                       : view.status}
                   </p>
                 ) : (
@@ -295,7 +300,7 @@ export function ModelBrowser({
                             }))
                           }
                         >
-                          Show {hidden} more
+                          {t("showMore", { count: hidden })}
                         </Button>
                       </li>
                     )}

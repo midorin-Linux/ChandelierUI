@@ -1,0 +1,57 @@
+{
+  "sections": "Settings sections",
+  "tabs": {
+    "provider": "Providers",
+    "defaults": "Chat defaults",
+    "general": "General"
+  },
+  "saveStatus": {
+    "failed": "Couldn't save: {{error}}",
+    "saving": "Saving…",
+    "saved": "Changes are saved automatically"
+  },
+  "appearance": "Appearance",
+  "theme": {
+    "description": "Choose light, dark, or follow your system setting."
+  },
+  "baseColor": {
+    "title": "Base color",
+    "description": "The tint of backgrounds, borders, and text."
+  },
+  "language": {
+    "title": "Language",
+    "description": "The language of menus and messages. Chats are not translated.",
+    "system": "System"
+  },
+  "advanced": "Advanced",
+  "timeout": {
+    "label": "Timeout",
+    "description": "Longest wait without receiving data from the provider. The timer restarts whenever data arrives.",
+    "invalid": "Enter a whole number from 1 to {{max}}.",
+    "reset": "Reset to {{seconds}} seconds",
+    "unit": "sec"
+  },
+  "about": {
+    "title": "About",
+    "license": "Apache-2.0 License",
+    "versionAndLicense": "Version {{version}} · Apache-2.0 License",
+    "licensesTitle": "Third-party licenses",
+    "licensesDescription": "Open-source notices for libraries bundled with Chandelier UI.",
+    "showFile": "Show file"
+  },
+  "newChat": {
+    "title": "New chat",
+    "description": "What a new chat starts with. Changing these never affects existing chats, and each chat can change them from the model button.",
+    "effort": "Effort",
+    "systemPrompt": "System prompt",
+    "systemPromptPlaceholder": "You are a helpful assistant."
+  },
+  "defaultModel": {
+    "title": "Model",
+    "missing": "Not in this provider's current model list.",
+    "unsetHint": "When unset, a new chat keeps the current chat's model.",
+    "current": "Current chat's model",
+    "unknownProvider": "Unknown provider",
+    "keepCurrent": "Keep the current chat's model"
+  }
+}

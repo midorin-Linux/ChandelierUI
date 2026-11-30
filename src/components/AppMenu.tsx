@@ -1,5 +1,6 @@
 import type { ReactNode } from "react"
 import { SettingsIcon, SunMoonIcon } from "lucide-react"
+import { useTranslation } from "@/src/i18n"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -23,6 +24,7 @@ export function AppMenu({
   children: ReactNode
   onOpenSettings: () => void
 }) {
+  const { t } = useTranslation()
   const { theme, setTheme } = useTheme()
   return (
     <DropdownMenu>
@@ -31,14 +33,14 @@ export function AppMenu({
         <DropdownMenuGroup>
           <DropdownMenuItem onSelect={onOpenSettings}>
             <SettingsIcon />
-            Settings
+            {t("settings")}
           </DropdownMenuItem>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuSub>
           <DropdownMenuSubTrigger>
             <SunMoonIcon />
-            Theme
+            {t("theme.label")}
           </DropdownMenuSubTrigger>
           <DropdownMenuSubContent>
             <DropdownMenuRadioGroup
@@ -47,14 +49,14 @@ export function AppMenu({
                 if (isTheme(value)) setTheme(value)
               }}
             >
-              {themeOptions.map(({ value, label, icon: Icon }) => (
+              {themeOptions.map(({ value, icon: Icon }) => (
                 <DropdownMenuRadioItem
                   key={value}
                   value={value}
                   onSelect={(event) => event.preventDefault()}
                 >
                   <Icon />
-                  {label}
+                  {t(`theme.${value}`)}
                 </DropdownMenuRadioItem>
               ))}
             </DropdownMenuRadioGroup>

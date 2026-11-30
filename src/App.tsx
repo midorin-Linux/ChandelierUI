@@ -1,5 +1,6 @@
 import "./App.css"
 import { useEffect, useState } from "react"
+import { useTranslation } from "@/src/i18n"
 import { Analysis } from "@/src/components/Analysis"
 import { TitleBar } from "@/src/components/TitleBar"
 import { ChatUI, EmptyConversation } from "@/src/components/ChatUI"
@@ -38,6 +39,7 @@ function App() {
 }
 
 function Chat() {
+  const { t } = useTranslation("chat")
   const { open: appSettingsOpen, tab: settingsTab } = useSettingsDialog()
   const { providerMissing } = useChatContext()
   // A chat with no messages yet centers the composer; the first send moves it down.
@@ -112,8 +114,7 @@ function Chat() {
                     role="status"
                     className="px-3 pb-1 text-xs text-muted-foreground"
                   >
-                    This session&apos;s provider has been deleted. Using the
-                    default provider instead.
+                    {t("composer.providerDeleted")}
                   </p>
                 )}
                 <MessageBox />

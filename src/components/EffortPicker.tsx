@@ -1,15 +1,6 @@
+import { useTranslation } from "@/src/i18n"
 import { Tabs, TabsList, TabsTrigger } from "@/src/components/ui/tabs"
 import { efforts, type Effort } from "@/src/types/chat"
-
-/** How each effort is sent; shown under the picker so the mapping is never a surprise. */
-const effortHints: Record<Effort, string> = {
-  off: "No reasoning. Sent as reasoning_effort “none”.",
-  low: "Sent as reasoning_effort “low”.",
-  medium: "Sent as reasoning_effort “medium”.",
-  high: "Sent as reasoning_effort “high”.",
-  xhigh: "Sent as reasoning_effort “xhigh”.",
-  max: "The most the API accepts. Sent as reasoning_effort “xhigh”.",
-}
 
 /**
  * The six efforts side by side, used both for a chat and for new-chat defaults.
@@ -26,6 +17,7 @@ export function EffortPicker({
   labelledBy: string
   hintId: string
 }) {
+  const { t } = useTranslation()
   return (
     <div className="flex flex-col gap-1.5">
       <Tabs
@@ -41,14 +33,15 @@ export function EffortPicker({
           className="w-full"
         >
           {efforts.map((effort) => (
-            <TabsTrigger key={effort} value={effort} className="capitalize">
-              {effort}
+            <TabsTrigger key={effort} value={effort}>
+              {t(`effort.${effort}`)}
             </TabsTrigger>
           ))}
         </TabsList>
       </Tabs>
       <p id={hintId} className="text-xs text-muted-foreground">
-        {effortHints[value]}
+        {/* How each effort is sent, so the mapping is never a surprise. */}
+        {t(`effortHint.${value}`)}
       </p>
     </div>
   )

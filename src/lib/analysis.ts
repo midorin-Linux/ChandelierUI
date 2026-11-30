@@ -1,3 +1,4 @@
+import { i18n } from "../i18n/index.ts"
 import type {
   AttemptRequest,
   CompletionAttempt,
@@ -65,16 +66,33 @@ export function isFailed(attempt: CompletionAttempt): boolean {
   )
 }
 
+/** Units `formatMetric` knows, each with its `analysis:units.*` key ("%" is not translated). */
+const unitKeys = {
+  ms: "ms",
+  tps: "tps",
+  tokens: "tokens",
+  "tokens/s": "tokensPerSecond",
+  "characters/s": "charactersPerSecond",
+  "ms/token": "msPerToken",
+} as const
+
+export type MetricUnit = "" | "%" | keyof typeof unitKeys
+
+const unitLabel = (unit: MetricUnit) =>
+  unit === "" || unit === "%"
+    ? unit
+    : i18n.t(`analysis:units.${unitKeys[unit]}`)
+
 export function formatMetric(
   value: number | null,
-  unit = "",
+  unit: MetricUnit = "",
   digits = 2
 ): string {
-  if (value === null || !Number.isFinite(value)) return "Unavailable"
+  if (value === null || !Number.isFinite(value)) return i18n.t("unavailable")
   // Long timings read better in seconds.
   if (unit === "ms" && Math.abs(value) >= 1000)
-    return `${(value / 1000).toLocaleString(undefined, { maximumFractionDigits: 2 })} s`
-  return `${value.toLocaleString(undefined, { maximumFractionDigits: digits })}${unit ? ` ${unit}` : ""}`
+    return `${(value / 1000).toLocaleString(undefined, { maximumFractionDigits: 2 })} ${i18n.t("analysis:units.s")}`
+  return `${value.toLocaleString(undefined, { maximumFractionDigits: digits })}${unit ? ` ${unitLabel(unit)}` : ""}`
 }
 
 export function contextUtilization(
@@ -137,14 +155,17 @@ export function providerLocation(baseUrl: string) {
       hostname === "::1"
     return {
       provider: url.host,
-      classification: local ? "Local (loopback)" : "External",
+      classification: i18n.t(
+        local ? "analysis:location.local" : "analysis:location.external"
+      ),
       endpoint: `${url.pathname.replace(/\/+$/, "")}/chat/completions`,
     }
   } catch {
+    const unavailable = i18n.t("unavailable")
     return {
-      provider: "Unavailable",
-      classification: "Unavailable",
-      endpoint: "Unavailable",
+      provider: unavailable,
+      classification: unavailable,
+      endpoint: unavailable,
     }
   }
 }
@@ -201,7 +222,7 @@ export function attemptCost(
 }
 
 export function formatCost(usd: number | null): string {
-  if (usd === null || !Number.isFinite(usd)) return "Unavailable"
+  if (usd === null || !Number.isFinite(usd)) return i18n.t("unavailable")
   return `$${usd.toLocaleString(undefined, {
     minimumFractionDigits: 2,
     maximumFractionDigits: usd < 1 ? 4 : 2,

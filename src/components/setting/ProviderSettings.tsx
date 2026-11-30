@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { useTranslation } from "@/src/i18n"
 import { addPreset, useChatContext } from "@/src/stores/chat"
 import { useSettingsStore } from "@/src/stores/settings"
 import { ProviderDetail } from "./provider/ProviderDetail"
@@ -9,6 +10,7 @@ import { ProviderList } from "./provider/ProviderList"
  * here only picks what to edit: a chat's provider is chosen with its model.
  */
 export function ProviderSettings() {
+  const { t } = useTranslation("provider")
   const presets = useSettingsStore((s) => s.presets)
   const defaults = useSettingsStore((s) => s.defaults)
   const { providerId: chatProviderId } = useChatContext()
@@ -40,9 +42,7 @@ export function ProviderSettings() {
           isNew={editing.id === addedId}
         />
       ) : (
-        <p className="flex-1 text-sm text-muted-foreground">
-          No providers yet. Add one to start chatting.
-        </p>
+        <p className="flex-1 text-sm text-muted-foreground">{t("empty")}</p>
       )}
     </div>
   )

@@ -1,4 +1,9 @@
 import { create } from "zustand"
+import { applyLanguage, readStoredLanguage } from "@/src/i18n/apply"
+import {
+  isLanguagePreference,
+  type LanguagePreference,
+} from "@/src/i18n/language"
 import type { ModelPrice } from "@/src/lib/analysis"
 import { settingsWriter, storage } from "@/src/lib/api"
 import { migrate } from "@/src/lib/providerPresets"
@@ -17,6 +22,7 @@ const SETTING_DEFAULT_MODEL = "session.default_model"
 const SETTING_DEFAULT_PROMPT = "session.default_system_prompt"
 const SETTING_TIMEOUT = "chat.timeout_secs" // read by the backend
 const SETTING_MODEL_PRICES = "analysis.model_prices"
+const SETTING_LANGUAGE = "ui.language"
 
 const isPrice = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value) && value >= 0
@@ -51,6 +57,8 @@ interface SettingsState {
   lastSessionId: string | null
   /** User-entered USD per 1M tokens, by model ID, for cost estimates. */
   modelPrices: Record<string, ModelPrice>
+  /** The UI language; "system" follows the OS. */
+  language: LanguagePreference
 }
 
 /** The single source of truth for persisted settings. Actions below update it and save. */
@@ -61,6 +69,7 @@ export const useSettingsStore = create<SettingsState>(() => ({
   timeoutSecs: DEFAULT_TIMEOUT_SECS,
   lastSessionId: null,
   modelPrices: {},
+  language: readStoredLanguage(),
 }))
 
 const set = useSettingsStore.setState
@@ -99,6 +108,12 @@ export function loadSettings() {
         lastSessionId: str(saved[SETTING_LAST_SESSION]) || null,
         modelPrices: readPrices(saved[SETTING_MODEL_PRICES]),
       })
+      // The saved setting wins over the local copy the first render used.
+      const language = saved[SETTING_LANGUAGE]
+      if (isLanguagePreference(language) && language !== get().language) {
+        set({ language })
+        applyLanguage(language)
+      }
       // A migrated legacy URL gets its generated id saved right away,
       // because the API key is stored under that id.
       if (!Array.isArray(saved[SETTING_PRESETS]) && presets.length > 0) {
@@ -148,4 +163,10 @@ export function setModelPrice(model: string, price: ModelPrice | null) {
 export function setLastSessionId(id: string | null) {
   set({ lastSessionId: id })
   settingsWriter.set(SETTING_LAST_SESSION, id)
+}
+
+export function setLanguage(language: LanguagePreference) {
+  set({ language })
+  applyLanguage(language)
+  settingsWriter.set(SETTING_LANGUAGE, language)
 }
