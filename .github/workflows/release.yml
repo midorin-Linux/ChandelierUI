@@ -56,19 +56,18 @@ jobs:
           node scripts/check-migrations.mjs
           version=$(node -p "require('./package.json').version")
           tag="v${version}"
-          notes="docs/release-notes/${tag}.md"
-          if [ ! -f "$notes" ]; then
-            if [ "$EVENT_NAME" = "push" ]; then
-              echo "::error::Missing release notes file: $notes"
-              exit 1
-            else
-              echo "::warning::Release notes file $notes does not exist yet (ignored for workflow_dispatch)."
-            fi
-          fi
           {
             echo "version=$version"
             echo "tag=$tag"
           } >> "$GITHUB_OUTPUT"
+
+      # Release notes are generated from commit messages; this previews them in
+      # the run summary (also on workflow_dispatch dry runs) and fails early if
+      # generation breaks. The final notes are generated again in `release`.
+      - name: Preview release notes
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: node scripts/generate-release-notes.mjs --tag "$TAG" >> "$GITHUB_STEP_SUMMARY"
 
   build:
     name: build (${{ matrix.platform }})
@@ -201,10 +200,15 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write
+      # Build provenance attestations for the installers.
+      id-token: write
+      attestations: write
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # Full history and tags are needed to list the changes since the previous release.
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Download build artifacts
@@ -240,13 +244,51 @@ jobs:
           sha256sum -c SHA256SUMS
           cat SHA256SUMS
 
+      - name: Attest build provenance
+        id: attest
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            release-assets/*.exe
+            release-assets/*.deb
+            release-assets/*.rpm
+
+      - name: Generate release notes
+        env:
+          TAG: ${{ needs.verify.outputs.tag }}
+          ATTESTATION_URL: ${{ steps.attest.outputs.attestation-url }}
+        run: |
+          set -euo pipefail
+          notes="$RUNNER_TEMP/release-notes.md"
+          node scripts/generate-release-notes.mjs \
+            --tag "$TAG" \
+            --attestation-url "$ATTESTATION_URL" \
+            --output "$notes"
+
+          # Every download link in the notes must point to an attached asset,
+          # so a renamed asset cannot leave a broken link on the release page.
+          mapfile -t linked < <(grep -oE '/releases/download/[^)]+' "$notes" | LC_ALL=C sort -u)
+          if [ "${#linked[@]}" -eq 0 ]; then
+            echo "::error::Release notes contain no download links"
+            exit 1
+          fi
+          for link in "${linked[@]}"; do
+            name="${link#"/releases/download/${TAG}/"}"
+            if [ "$name" = "$link" ] || [ ! -f "release-assets/$name" ]; then
+              echo "::error::Release notes link to a missing asset: $link"
+              exit 1
+            fi
+          done
+
+          cat "$notes" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Create draft GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.verify.outputs.tag }}
         run: |
           set -euo pipefail
-          notes="docs/release-notes/${TAG}.md"
+          notes="$RUNNER_TEMP/release-notes.md"
           test -s "$notes"
           gh release create "$TAG" \
             --draft \
