@@ -37,6 +37,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .manage(commands::http_client().expect("could not initialize chat HTTP client"))
         .manage(commands::approval::Approvals::default())
+        .manage(commands::tools::Tools::new().expect("could not initialize the tool HTTP clients"))
         .setup(|app| {
             let log_dir = app.path().app_log_dir().ok();
             init_logging(log_dir.clone());

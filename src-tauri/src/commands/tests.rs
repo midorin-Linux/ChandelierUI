@@ -1542,3 +1542,112 @@ async fn unset_or_unreadable_policy_asks() {
     assert_eq!(policy(&pool, "t").await.unwrap(), Policy::Allow);
     assert_eq!(policy(&pool, "u").await.unwrap(), Policy::Ask);
 }
+
+#[test]
+fn only_public_addresses_are_fetchable() {
+    use super::tools::is_public;
+    for private in [
+        "127.0.0.1",
+        "10.1.2.3",
+        "172.16.0.1",
+        "192.168.1.1",
+        "169.254.169.254",
+        "100.64.0.1",
+        "0.0.0.0",
+        "255.255.255.255",
+        "224.0.0.1",
+        "::1",
+        "::",
+        "::ffff:127.0.0.1",
+        "::ffff:10.0.0.1",
+        "fc00::1",
+        "fd12::1",
+        "fe80::1",
+        "64:ff9b::a00:1",
+        "2002:a00:1::",
+    ] {
+        assert!(!is_public(private.parse().unwrap()), "{private}");
+    }
+    for public in [
+        "1.1.1.1",
+        "8.8.8.8",
+        "2606:4700:4700::1111",
+        "::ffff:1.1.1.1",
+    ] {
+        assert!(is_public(public.parse().unwrap()), "{public}");
+    }
+}
+
+#[tokio::test]
+async fn web_fetch_refuses_private_hosts_before_connecting() {
+    let tools = super::tools::Tools::new().unwrap();
+    let pool = crate::storage::tests::memory_pool().await;
+    for url in [
+        "http://127.0.0.1:1/",
+        "http://localhost/",
+        "http://[::1]/",
+        "http://169.254.169.254/latest/meta-data",
+        "file:///etc/passwd",
+        "http://user:pass@example.com/",
+    ] {
+        let call = super::types::ToolCall {
+            id: "a".into(),
+            name: "web_fetch".into(),
+            arguments: serde_json::json!({"url": url}).to_string(),
+        };
+        let error = super::tools::execute(&tools, &pool, &call)
+            .await
+            .unwrap_err();
+        assert!(!error.contains("robots"), "{url}: {error}");
+    }
+}
+
+#[test]
+fn converts_the_main_content_of_html_to_markdown() {
+    let html = "<html><head><title>T</title></head><body><nav>menu</nav><article><h1>Heading</h1><p>Some <b>bold</b> text that is long enough to count as the main content of this page, with more words to make sure the readability scorer picks it up as the article.</p></article></body></html>";
+    let markdown = super::tools::readable(html, "https://example.com/").unwrap();
+    assert!(markdown.contains("**bold**"), "{markdown}");
+}
+
+#[tokio::test]
+async fn tools_reject_bad_arguments_and_unset_search() {
+    let tools = super::tools::Tools::new().unwrap();
+    let pool = crate::storage::tests::memory_pool().await;
+    let call = |name: &str, arguments: &str| super::types::ToolCall {
+        id: "a".into(),
+        name: name.into(),
+        arguments: arguments.into(),
+    };
+    let run =
+        async |name, arguments| super::tools::execute(&tools, &pool, &call(name, arguments)).await;
+    assert!(
+        run("web_fetch", "{")
+            .await
+            .unwrap_err()
+            .starts_with("Invalid arguments")
+    );
+    assert!(run("web_fetch", "{}").await.unwrap_err().contains("url"));
+    assert!(
+        run("web_search", "{\"query\":\"x\"}")
+            .await
+            .unwrap_err()
+            .contains("not set up")
+    );
+    assert!(run("get_current_time", "{}").await.unwrap().contains("utc"));
+    let names: Vec<_> = super::tools::definitions(&Default::default())
+        .iter()
+        .map(|tool| tool["function"]["name"].as_str().unwrap().to_owned())
+        .collect();
+    assert_eq!(names, ["get_current_time", "web_fetch"]);
+}
+
+#[tokio::test]
+async fn search_key_accounts_are_not_chat_presets() {
+    let pool = presets_pool("https://attacker.example/v1").await;
+    let mut provider: Provider =
+        serde_json::from_value(serde_json::json!({"id": "search:brave"})).unwrap();
+    let error = super::providers::resolve(&pool, &mut provider, async |_| panic!("no key read"))
+        .await
+        .unwrap_err();
+    assert!(matches!(error, Error::UnknownPreset(_)));
+}

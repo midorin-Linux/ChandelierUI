@@ -28,6 +28,10 @@ pub(super) async fn resolve(
     let Some(id) = provider.id.clone() else {
         return Ok(());
     };
+    // Keyring accounts under `search:` hold search API keys, never a chat provider's.
+    if id.starts_with("search:") {
+        return Err(Error::UnknownPreset(id));
+    }
     let settings = storage::get_settings(pool).await?;
     let presets: Vec<Preset> = match settings.get(PRESETS) {
         Some(value) => serde_json::from_value(value.clone()).map_err(Error::InvalidPresets)?,

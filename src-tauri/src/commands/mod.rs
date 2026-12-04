@@ -12,6 +12,7 @@ mod sse;
 mod stream;
 #[cfg(test)]
 mod tests;
+pub mod tools;
 mod types;
 
 use std::time::Duration;
@@ -106,12 +107,14 @@ pub async fn agent_chat(
     client: State<'_, HttpClient>,
     db: State<'_, Db>,
     approvals: State<'_, approval::Approvals>,
+    tools: State<'_, tools::Tools>,
     session_id: String,
     mut payload: ChatPayload,
     on_event: Channel<agent::AgentEvent>,
 ) -> Result<agent::AgentRun, Error> {
     providers::resolve(&db.0, &mut payload.provider, secrets::load).await?;
     payload.timeout = response_timeout(&db.0).await?;
+    payload.tools = tools::definitions(&crate::storage::get_settings(&db.0).await?);
     let (id, rx) = client.register_cancel();
     let _guard = CancelGuard(client.inner(), id);
     let (cancel_tx, cancel) = tokio::sync::watch::channel(false);
@@ -120,7 +123,8 @@ pub async fn agent_chat(
             let _ = cancel_tx.send(true);
         }
     });
-    let (pool, approvals, session_id) = (&db.0, approvals.inner(), session_id.as_str());
+    let (pool, approvals, tools, session_id) =
+        (&db.0, approvals.inner(), tools.inner(), session_id.as_str());
     let run = agent::run_agent(
         client.inner(),
         payload,
@@ -129,6 +133,9 @@ pub async fn agent_chat(
         |call| {
             let events = on_event.clone();
             async move {
+                if !tools::is_known(&call.name) {
+                    return Err(format!("Unknown tool: {}", call.name));
+                }
                 let policy = approval::policy(pool, &call.name)
                     .await
                     .map_err(|error| error.to_string())?;
@@ -148,7 +155,7 @@ pub async fn agent_chat(
                     }
                     .into());
                 }
-                Err(format!("Unknown tool: {}", call.name))
+                tools::execute(tools, pool, &call).await
             }
         },
     )

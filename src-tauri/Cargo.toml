@@ -53,6 +53,11 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 tauri-plugin-opener = "2"
 tauri-specta = "=2.0.0-rc.29"
 webpki-roots = "1"
+dom_smoothie = "0.20.0"
+htmd = "0.7.0"
+texting_robots = "0.2.2"
+jiff = "1"
+url = "2"
 
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
