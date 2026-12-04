@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **Tool calling**: Streamed `tool_calls` are parsed in the backend, which now runs an agent loop: it runs the tools the model asks for and calls the model again with their results, up to 16 model calls per reply.
-- **Tools**: `get_current_time`, `web_search` (built-in SearXNG, your own SearXNG, or the Brave Search API) and `web_fetch` (public pages only, robots.txt honoured, converted to Markdown).
+- **Tools**: `get_current_time`, `web_search` (your own SearXNG, the Brave Search API, or the built-in SearXNG once it is bundled) and `web_fetch` (public pages only, robots.txt honoured, converted to Markdown).
 - **Approval**: Each tool can be set to always allow, ask every time (the default), or deny. When asked, you can allow once, allow for the session, or deny.
 - **Agent traces**: Each agent run is stored with its model calls, tool calls and approval waits. Time spent waiting for approval is left out of the run's latency.
 - **Web access policy**: [SECURITY.md](SECURITY.md) states what the app does and does not do when it reads the web, and the built-in search asks for versioned consent ([docs/search-consent.md](docs/search-consent.md)).

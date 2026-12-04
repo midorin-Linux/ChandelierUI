@@ -57,7 +57,7 @@ states what the app does and does not do.
   are followed, and the text handed to the model is capped.
 - **Identifies itself.** Requests carry a `ChandelierUI/<version>` user agent
   with a link to this repository.
-- **Rate-limits the built-in search.** The bundled SearXNG is used only after
+- **Rate-limits the built-in search.** The bundled SearXNG (not yet shipped) is used only after
   you accept the consent text in [docs/search-consent.md](docs/search-consent.md),
   and at most one query is sent every 2 seconds.
 - **Keeps keys in the OS keyring.** Search API keys are stored like provider
