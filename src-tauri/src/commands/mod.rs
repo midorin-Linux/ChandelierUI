@@ -1,3 +1,4 @@
+pub mod agent;
 mod client;
 pub mod export;
 pub mod licenses;
@@ -53,7 +54,7 @@ pub async fn chat_completion(
     };
     let provider = payload.provider.id.clone();
     let model = payload.request.model.clone();
-    let completion = complete_cancellable(client.inner(), payload, cancel, |delta| {
+    let completion = complete_cancellable(client.inner(), &payload, cancel, |delta| {
         on_event.send(delta).map_err(|_| Error::Channel)
     })
     .await;
@@ -94,6 +95,42 @@ async fn response_timeout(pool: &SqlitePool) -> Result<Option<Duration>, Error> 
         .and_then(serde_json::Value::as_u64)
         .filter(|secs| (1 ..= 3600).contains(secs))
         .map(Duration::from_secs))
+}
+
+/// Like `chat_completion`, but runs the tool calls the model asks for and calls it
+/// again with their results; see `agent::run_agent`.
+#[tauri::command]
+#[specta::specta]
+pub async fn agent_chat(
+    client: State<'_, HttpClient>,
+    db: State<'_, Db>,
+    mut payload: ChatPayload,
+    on_event: Channel<agent::AgentEvent>,
+) -> Result<agent::AgentRun, Error> {
+    providers::resolve(&db.0, &mut payload.provider, secrets::load).await?;
+    payload.timeout = response_timeout(&db.0).await?;
+    let (id, rx) = client.register_cancel();
+    let _guard = CancelGuard(client.inner(), id);
+    let (cancel_tx, cancel) = tokio::sync::watch::channel(false);
+    tokio::spawn(async move {
+        if rx.await.is_ok() {
+            let _ = cancel_tx.send(true);
+        }
+    });
+    let run = agent::run_agent(
+        client.inner(),
+        payload,
+        cancel,
+        |event| on_event.send(event).map_err(|_| Error::Channel),
+        async |call| Err(format!("Unknown tool: {}", call.name)),
+    )
+    .await;
+    tracing::info!(
+        model_calls = run.completions.len(),
+        step_limit_reached = run.step_limit_reached,
+        "agent run finished"
+    );
+    Ok(run)
 }
 
 #[tauri::command]

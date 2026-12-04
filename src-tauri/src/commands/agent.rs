@@ -1,0 +1,124 @@
+//! The agent loop: call the model, run the tool calls it asks for, feed the
+//! results back, and repeat until it answers without tools.
+
+use std::future::Future;
+
+use serde::Serialize;
+use specta::Type;
+use tokio::sync::watch;
+
+use super::{
+    client::{HttpClient, complete_cancellable},
+    metrics::MeasuredCompletion,
+    types::{ChatPayload, CompletionDelta, Message, Role, ToolCall},
+};
+use crate::error::Error;
+
+/// Model calls per run; a model that keeps calling tools is stopped here.
+pub(super) const MAX_MODEL_CALLS: usize = 16;
+
+#[derive(Debug, Serialize, PartialEq, Type)]
+#[serde(tag = "type", rename_all = "camelCase")]
+pub enum AgentEvent {
+    Delta(CompletionDelta),
+    ToolCall(ToolCall),
+    ToolResult {
+        id: String,
+        content: String,
+        is_error: bool,
+    },
+}
+
+#[derive(Debug, Serialize, Type)]
+pub struct AgentRun {
+    /// Messages the run added after the request's: assistant turns (with their
+    /// tool calls) and tool results, in order.
+    pub(super) messages: Vec<Message>,
+    /// One per model call, in order.
+    pub(super) completions: Vec<MeasuredCompletion>,
+    /// The run stopped after `MAX_MODEL_CALLS` with tool calls still pending.
+    pub(super) step_limit_reached: bool,
+}
+
+/// What a tool call produced: text for the model, or an error to show it.
+pub(super) type ToolOutput = Result<String, String>;
+
+/// Resolves once `cancel` turns true; never if its sender goes away first.
+pub(super) fn cancelled(cancel: &watch::Receiver<bool>) -> impl Future<Output = ()> + use<> {
+    let mut cancel = cancel.clone();
+    async move {
+        if cancel.wait_for(|cancelled| *cancelled).await.is_err() {
+            std::future::pending::<()>().await;
+        }
+    }
+}
+
+pub(super) async fn run_agent(
+    client: &HttpClient,
+    mut payload: ChatPayload,
+    cancel: watch::Receiver<bool>,
+    mut on_event: impl FnMut(AgentEvent) -> Result<(), Error>,
+    mut call_tool: impl AsyncFnMut(&ToolCall) -> ToolOutput,
+) -> AgentRun {
+    let mut run = AgentRun {
+        messages: Vec::new(),
+        completions: Vec::new(),
+        step_limit_reached: false,
+    };
+    for _ in 0 .. MAX_MODEL_CALLS {
+        let completion = complete_cancellable(client, &payload, cancelled(&cancel), |delta| {
+            on_event(AgentEvent::Delta(delta))
+        })
+        .await;
+        let reply = completion
+            .error
+            .is_none()
+            .then(|| completion.message.clone())
+            .flatten();
+        run.completions.push(completion);
+        let Some(reply) = reply else {
+            return run;
+        };
+        let calls = reply.tool_calls.clone();
+        run.messages.push(reply.clone());
+        payload.request.messages.push(reply);
+        if calls.is_empty() {
+            return run;
+        }
+        for call in calls {
+            if on_event(AgentEvent::ToolCall(call.clone())).is_err() {
+                return run;
+            }
+            let output = tokio::select! {
+                biased;
+                () = cancelled(&cancel) => return run,
+                output = call_tool(&call) => output,
+            };
+            let is_error = output.is_err();
+            let content = match output {
+                Ok(text) if text.trim().is_empty() => "(no output)".into(),
+                Ok(text) => text,
+                Err(error) => format!("Error: {error}"),
+            };
+            if on_event(AgentEvent::ToolResult {
+                id: call.id.clone(),
+                content: content.clone(),
+                is_error,
+            })
+            .is_err()
+            {
+                return run;
+            }
+            let result = Message {
+                role: Role::Tool,
+                content,
+                tool_call_id: Some(call.id),
+                ..Default::default()
+            };
+            run.messages.push(result.clone());
+            payload.request.messages.push(result);
+        }
+    }
+    run.step_limit_reached = true;
+    run
+}

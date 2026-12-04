@@ -268,12 +268,12 @@ pub(super) async fn complete(
     payload: ChatPayload,
     on_event: impl FnMut(CompletionDelta) -> Result<(), Error>,
 ) -> MeasuredCompletion {
-    complete_cancellable(client, payload, std::future::pending(), on_event).await
+    complete_cancellable(client, &payload, std::future::pending(), on_event).await
 }
 
 pub(super) async fn complete_cancellable(
     client: &HttpClient,
-    payload: ChatPayload,
+    payload: &ChatPayload,
     cancel: impl Future<Output = ()>,
     mut on_event: impl FnMut(CompletionDelta) -> Result<(), Error>,
 ) -> MeasuredCompletion {
@@ -285,13 +285,13 @@ pub(super) async fn complete_cancellable(
         Err(error) => return CompletionStream::default().finish(0.0, Some(error)),
     };
     let chunk_timeout = payload.timeout.unwrap_or(client.chunk_timeout);
-    let request = payload.request;
+    let request = &payload.request;
     if request.model.trim().is_empty()
         || request.messages.is_empty()
         || request
             .messages
             .iter()
-            .any(|message| message.content.trim().is_empty())
+            .any(|message| message.content.trim().is_empty() && message.tool_calls.is_empty())
     {
         return CompletionStream::default().finish(
             0.0,
@@ -308,6 +308,7 @@ pub(super) async fn complete_cancellable(
         stream_options: StreamOptions {
             include_usage: true,
         },
+        tools: &payload.tools,
     }) else {
         return CompletionStream::default().finish(
             0.0,

@@ -299,6 +299,7 @@ fn omits_reasoning_from_request_messages_and_empty_replies() {
             role: Role::Assistant,
             content: "Hi".into(),
             reasoning: "private metadata".into(),
+            ..Default::default()
         }],
         reasoning_effort: ReasoningEffort::Off,
     };
@@ -310,6 +311,7 @@ fn omits_reasoning_from_request_messages_and_empty_replies() {
         stream_options: StreamOptions {
             include_usage: true,
         },
+        tools: &[],
     })
     .unwrap();
     assert_eq!(
@@ -319,7 +321,7 @@ fn omits_reasoning_from_request_messages_and_empty_replies() {
     let reply = Message {
         role: Role::Assistant,
         content: "Hi".into(),
-        reasoning: String::new(),
+        ..Default::default()
     };
     assert!(
         serde_json::to_value(reply)
@@ -1056,7 +1058,7 @@ async fn cancels_streaming_completion_and_preserves_partial_text() {
     let mut tx = Some(tx);
     let result = complete_cancellable(
         &http_client().unwrap(),
-        payload(base, "off"),
+        &payload(base, "off"),
         async move {
             let _ = rx.await;
         },
@@ -1194,4 +1196,272 @@ fn errors_cross_ipc_as_kind_and_message() {
     assert_eq!(wire["error_kind"], "cancelled");
     let wire = serde_json::to_value(CompletionStream::default().finish(0.0, None)).unwrap();
     assert_eq!(wire["error_kind"], serde_json::Value::Null);
+}
+
+fn stream_with(events: &[serde_json::Value]) -> CompletionStream {
+    let mut stream = CompletionStream::default();
+    for event in events {
+        stream
+            .event(event.to_string().as_bytes(), 1.0, &mut |_| Ok(()))
+            .unwrap();
+    }
+    stream
+}
+
+fn tool_event(calls: serde_json::Value, finish_reason: Option<&str>) -> serde_json::Value {
+    serde_json::json!({"choices": [{"index": 0, "delta": {"tool_calls": calls}, "finish_reason": finish_reason}]})
+}
+
+fn calls_of(stream: CompletionStream) -> Vec<super::types::ToolCall> {
+    stream.validate().unwrap();
+    stream.finish(2.0, None).message.unwrap().tool_calls
+}
+
+#[test]
+fn accumulates_indexed_tool_call_fragments() {
+    // llama.cpp / vLLM shape: id and name on the first fragment, then arguments.
+    let stream = stream_with(&[
+        tool_event(
+            serde_json::json!([{"index": 0, "id": "a", "type": "function", "function": {"name": "get_time", "arguments": ""}}]),
+            None,
+        ),
+        tool_event(
+            serde_json::json!([{"index": 0, "function": {"arguments": "{\"tz\":"}}]),
+            None,
+        ),
+        tool_event(
+            serde_json::json!([{"index": 1, "id": "b", "function": {"name": "web_search", "arguments": "{}"}}]),
+            None,
+        ),
+        tool_event(
+            serde_json::json!([{"index": 0, "function": {"arguments": "\"UTC\"}"}}]),
+            Some("tool_calls"),
+        ),
+    ]);
+    let calls = calls_of(stream);
+    assert_eq!(calls.len(), 2);
+    assert_eq!(
+        (
+            calls[0].id.as_str(),
+            calls[0].name.as_str(),
+            calls[0].arguments.as_str()
+        ),
+        ("a", "get_time", "{\"tz\":\"UTC\"}")
+    );
+    assert_eq!(
+        (calls[1].id.as_str(), calls[1].name.as_str()),
+        ("b", "web_search")
+    );
+}
+
+#[test]
+fn accepts_unindexed_whole_and_object_argument_tool_calls() {
+    // No index, whole calls in one chunk, arguments as an object, finish_reason "stop".
+    let stream = stream_with(&[
+        tool_event(
+            serde_json::json!([{"id": "x", "function": {"name": "get_time", "arguments": {"tz": "UTC"}}}]),
+            None,
+        ),
+        tool_event(
+            serde_json::json!([{"id": "y", "function": {"name": "web_fetch"}}]),
+            None,
+        ),
+        tool_event(
+            serde_json::json!([{"function": {"arguments": "{\"url\":\"https://a\"}"}}]),
+            Some("stop"),
+        ),
+    ]);
+    let calls = calls_of(stream);
+    assert_eq!(calls.len(), 2);
+    assert_eq!(calls[0].arguments, "{\"tz\":\"UTC\"}");
+    assert_eq!(
+        (calls[1].id.as_str(), calls[1].arguments.as_str()),
+        ("y", "{\"url\":\"https://a\"}")
+    );
+}
+
+#[test]
+fn fills_missing_tool_call_ids_and_arguments_and_rejects_nameless_calls() {
+    let calls = calls_of(stream_with(&[tool_event(
+        serde_json::json!([{"index": 0, "function": {"name": "get_time"}}]),
+        Some("tool_calls"),
+    )]));
+    assert_eq!(
+        (calls[0].id.as_str(), calls[0].arguments.as_str()),
+        ("call_0", "{}")
+    );
+    let nameless = stream_with(&[tool_event(
+        serde_json::json!([{"index": 0, "id": "a", "function": {"arguments": "{}"}}]),
+        Some("tool_calls"),
+    )]);
+    assert!(matches!(
+        nameless.validate(),
+        Err(Error::InvalidResponse(_))
+    ));
+}
+
+#[test]
+fn sends_tools_and_tool_messages_in_openai_shape() {
+    let messages = vec![
+        Message {
+            role: Role::Assistant,
+            tool_calls: vec![super::types::ToolCall {
+                id: "a".into(),
+                name: "get_time".into(),
+                arguments: "{}".into(),
+            }],
+            ..Default::default()
+        },
+        Message {
+            role: Role::Tool,
+            content: "noon".into(),
+            tool_call_id: Some("a".into()),
+            ..Default::default()
+        },
+    ];
+    let tools = [serde_json::json!({"type": "function", "function": {"name": "get_time"}})];
+    let wire = serde_json::to_value(WireRequest {
+        model: "m",
+        messages: &messages,
+        reasoning_effort: "none",
+        stream: true,
+        stream_options: StreamOptions {
+            include_usage: true,
+        },
+        tools: &tools,
+    })
+    .unwrap();
+    assert_eq!(
+        wire["messages"],
+        serde_json::json!([
+            {"role": "assistant", "content": "", "tool_calls": [{"id": "a", "type": "function", "function": {"name": "get_time", "arguments": "{}"}}]},
+            {"role": "tool", "content": "noon", "tool_call_id": "a"}
+        ])
+    );
+    assert_eq!(wire["tools"][0]["function"]["name"], "get_time");
+}
+
+/// Serves one SSE body per connection, in order, and returns each request.
+async fn sequential_server(bodies: Vec<String>) -> (String, tokio::task::JoinHandle<Vec<String>>) {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}/v1/", listener.local_addr().unwrap());
+    let task = tokio::spawn(async move {
+        let mut requests = Vec::new();
+        for body in bodies {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut bytes = Vec::new();
+            let mut buffer = [0; 4096];
+            loop {
+                let count = socket.read(&mut buffer).await.unwrap();
+                bytes.extend_from_slice(&buffer[.. count]);
+                let Some(end) = bytes.windows(4).position(|part| part == b"\r\n\r\n") else {
+                    continue;
+                };
+                let headers = String::from_utf8_lossy(&bytes[.. end]).to_lowercase();
+                let length: usize = headers
+                    .lines()
+                    .find_map(|line| line.strip_prefix("content-length:"))
+                    .map_or(0, |value| value.trim().parse().unwrap());
+                if bytes.len() >= end + 4 + length || count == 0 {
+                    break;
+                }
+            }
+            socket.write_all(format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                body.len()
+            ).as_bytes()).await.unwrap();
+            requests.push(String::from_utf8(bytes).unwrap());
+        }
+        requests
+    });
+    (base, task)
+}
+
+fn tool_call_body(id: &str, name: &str, arguments: &str) -> String {
+    format!(
+        "data: {}\n\ndata: [DONE]\n\n",
+        tool_event(
+            serde_json::json!([{"index": 0, "id": id, "function": {"name": name, "arguments": arguments}}]),
+            Some("tool_calls"),
+        )
+    )
+}
+
+#[tokio::test]
+async fn agent_runs_tools_and_feeds_results_back() {
+    use super::agent::{AgentEvent, run_agent};
+    let (base, server) = sequential_server(vec![
+        tool_call_body("a", "get_time", "{}"),
+        completion("It is noon."),
+    ])
+    .await;
+    let (_cancel_tx, cancel) = tokio::sync::watch::channel(false);
+    let mut events = Vec::new();
+    let run = run_agent(
+        &http_client().unwrap(),
+        payload(base, "off"),
+        cancel,
+        |event| {
+            events.push(event);
+            Ok(())
+        },
+        async |call| Ok(format!("{} says noon", call.name)),
+    )
+    .await;
+    assert!(!run.step_limit_reached);
+    assert_eq!(run.completions.len(), 2);
+    assert_eq!(run.messages.len(), 3);
+    assert_eq!(run.messages[1].role, Role::Tool);
+    assert_eq!(run.messages[2].content, "It is noon.");
+    assert!(matches!(&events[0], AgentEvent::ToolCall(call) if call.name == "get_time"));
+    assert!(
+        matches!(&events[1], AgentEvent::ToolResult { content, is_error: false, .. } if content == "get_time says noon")
+    );
+    let requests = server.await.unwrap();
+    let second = requests[1].split("\r\n\r\n").nth(1).unwrap();
+    let body: serde_json::Value = serde_json::from_str(second).unwrap();
+    assert_eq!(body["messages"][2]["tool_call_id"], "a");
+    assert_eq!(body["messages"][2]["content"], "get_time says noon");
+}
+
+#[tokio::test]
+async fn agent_stops_at_the_step_limit_and_reports_tool_errors_to_the_model() {
+    use super::agent::{MAX_MODEL_CALLS, run_agent};
+    let bodies = (0 .. MAX_MODEL_CALLS)
+        .map(|n| tool_call_body(&format!("c{n}"), "loop", "{"))
+        .collect();
+    let (base, server) = sequential_server(bodies).await;
+    let (_cancel_tx, cancel) = tokio::sync::watch::channel(false);
+    let run = run_agent(
+        &http_client().unwrap(),
+        payload(base, "off"),
+        cancel,
+        |_| Ok(()),
+        async |_| Err("bad arguments".into()),
+    )
+    .await;
+    assert!(run.step_limit_reached);
+    assert_eq!(run.completions.len(), MAX_MODEL_CALLS);
+    assert_eq!(run.messages[1].content, "Error: bad arguments");
+    server.await.unwrap();
+}
+
+#[tokio::test]
+async fn agent_cancel_stops_a_running_tool() {
+    use super::agent::run_agent;
+    let (base, _server) = sequential_server(vec![tool_call_body("a", "slow", "{}")]).await;
+    let (cancel_tx, cancel) = tokio::sync::watch::channel(false);
+    let run = run_agent(
+        &http_client().unwrap(),
+        payload(base, "off"),
+        cancel,
+        |_| Ok(()),
+        async |_| {
+            let _ = cancel_tx.send(true);
+            std::future::pending().await
+        },
+    )
+    .await;
+    assert_eq!(run.messages.len(), 1);
+    assert!(!run.messages[0].tool_calls.is_empty());
 }

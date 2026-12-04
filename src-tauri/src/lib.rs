@@ -102,6 +102,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
     tauri_specta::Builder::new()
         .commands(tauri_specta::collect_commands![
             commands::chat_completion,
+            commands::agent_chat,
             commands::cancel_chat,
             commands::list_models,
             commands::secrets::set_api_key,

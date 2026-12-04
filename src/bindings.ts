@@ -6,6 +6,11 @@ import type { InvokeOptions } from "@tauri-apps/api/core";
 /** Commands */
 export const commands = {
 	chatCompletion: (payload: ChatPayload_Deserialize, onEvent: Channel<CompletionDelta>, options?: InvokeOptions) => __TAURI_INVOKE<MeasuredCompletion_Serialize>("chat_completion", { payload, onEvent }, options),
+	/**
+	 *  Like `chat_completion`, but runs the tool calls the model asks for and calls it
+	 *  again with their results; see `agent::run_agent`.
+	 */
+	agentChat: (payload: ChatPayload_Deserialize, onEvent: Channel<AgentEvent>, options?: InvokeOptions) => __TAURI_INVOKE<AgentRun_Serialize>("agent_chat", { payload, onEvent }, options),
 	cancelChat: (options?: InvokeOptions) => __TAURI_INVOKE<void>("cancel_chat", undefined, options),
 	listModels: (provider: Provider_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<Model_Serialize[]>("list_models", { provider }, options),
 	setApiKey: (providerId: string, key: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_api_key", { providerId, key }, options),
@@ -35,6 +40,38 @@ export const commands = {
 };
 
 /* Types */
+export type AgentEvent = {
+	type: "delta",
+} & CompletionDelta | {
+	type: "toolCall",
+} & ToolCall | { type: "toolResult"; id: string; content: string; is_error: boolean };
+
+export type AgentRun = AgentRun_Serialize | AgentRun_Deserialize;
+
+export type AgentRun_Deserialize = {
+	/**
+	 *  Messages the run added after the request's: assistant turns (with their
+	 *  tool calls) and tool results, in order.
+	 */
+	messages: Message_Deserialize[],
+	/**  One per model call, in order. */
+	completions: MeasuredCompletion_Deserialize[],
+	/**  The run stopped after `MAX_MODEL_CALLS` with tool calls still pending. */
+	step_limit_reached: boolean,
+};
+
+export type AgentRun_Serialize = {
+	/**
+	 *  Messages the run added after the request's: assistant turns (with their
+	 *  tool calls) and tool results, in order.
+	 */
+	messages: Message_Serialize[],
+	/**  One per model call, in order. */
+	completions: MeasuredCompletion_Serialize[],
+	/**  The run stopped after `MAX_MODEL_CALLS` with tool calls still pending. */
+	step_limit_reached: boolean,
+};
+
 export type ChatPayload = ChatPayload_Serialize | ChatPayload_Deserialize;
 
 export type ChatPayload_Deserialize = {
@@ -217,12 +254,20 @@ export type Message_Deserialize = {
 	role: Role,
 	content: string,
 	reasoning?: string,
+	/**  Calls an assistant message asks for; its `content` may then be empty. */
+	tool_calls?: ToolCall[],
+	/**  Set exactly on `Role::Tool` messages. */
+	tool_call_id?: string | null,
 };
 
 export type Message_Serialize = {
 	role: Role,
 	content: string,
 	reasoning?: string,
+	/**  Calls an assistant message asks for; its `content` may then be empty. */
+	tool_calls?: ToolCall[],
+	/**  Set exactly on `Role::Tool` messages. */
+	tool_call_id?: string,
 };
 
 export type Model = Model_Serialize | Model_Deserialize;
@@ -264,7 +309,9 @@ export type Provider_Serialize = {
 
 export type ReasoningEffort = "off" | "low" | "medium" | "high" | "xhigh" | "max";
 
-export type Role = "system" | "user" | "assistant";
+export type Role = "system" | "user" | "assistant" | 
+/**  The result of one tool call; `tool_call_id` names it. */
+"tool";
 
 /**  `sessions.data` at `schema_version` 2. */
 export type SessionData = SessionData_Serialize | SessionData_Deserialize;
@@ -308,6 +355,13 @@ export type SessionSummary = {
 	title: string,
 	created_at: number,
 	updated_at: number,
+};
+
+export type ToolCall = {
+	id: string,
+	name: string,
+	/**  JSON text as the model wrote it; it may not parse. */
+	arguments: string,
 };
 
 export type Value = null | boolean | number | string | Value[] | { [key in string]: Value };
