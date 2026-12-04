@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Tool calling**: Streamed `tool_calls` are parsed in the backend, which now runs an agent loop: it runs the tools the model asks for and calls the model again with their results, up to 16 model calls per reply.
+- **Tools**: `get_current_time`, `web_search` (built-in SearXNG, your own SearXNG, or the Brave Search API) and `web_fetch` (public pages only, robots.txt honoured, converted to Markdown).
+- **Approval**: Each tool can be set to always allow, ask every time (the default), or deny. When asked, you can allow once, allow for the session, or deny.
+- **Agent traces**: Each agent run is stored with its model calls, tool calls and approval waits. Time spent waiting for approval is left out of the run's latency.
+- **Web access policy**: [SECURITY.md](SECURITY.md) states what the app does and does not do when it reads the web, and the built-in search asks for versioned consent ([docs/search-consent.md](docs/search-consent.md)).
+
+### AGPL components
+
+- The built-in search uses [SearXNG](https://github.com/searxng/searxng), which is licensed under AGPL-3.0. It runs as a separate program and the app talks to it only over HTTP on `127.0.0.1`. It is not linked into Chandelier UI, which stays under Apache-2.0. Builds that bundle SearXNG ship its license text and a link to the exact source of the bundled version. Changes made to SearXNG for bundling are published under AGPL-3.0.
+
 ## [0.2.0] - 2026-11-30
 
 ### Added

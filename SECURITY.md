@@ -32,3 +32,45 @@ and you will be credited unless you prefer otherwise.
 
 If you cannot use GitHub's private reporting, contact the maintainer at
 `moriya@suwako.me`.
+
+## Web Access by the Agent
+
+Starting with 0.3.0, the model can call tools that read the web. This section
+states what the app does and does not do.
+
+### What it does
+
+- **Asks first.** Each tool has a policy: always allow, ask every time, or
+  deny. The default is to ask every time. When asked, you can allow the call
+  once, allow that tool for the rest of the session, or deny it. Session
+  permissions are kept in memory only and are forgotten when the app restarts.
+- **Fetches public pages only.** `web_fetch` refuses loopback, private,
+  link-local, carrier-grade NAT and other non-public addresses, including
+  cloud metadata endpoints such as `169.254.169.254`. The check is repeated
+  for every redirect and is made on the address actually connected to, so a
+  DNS answer that changes between checks cannot reach a private address.
+  System proxies are not used for these requests.
+- **Honours robots.txt.** Pages disallowed for the `ChandelierUI` user agent
+  are not fetched. An unreachable robots.txt is treated as disallowing
+  everything.
+- **Bounds what it reads.** Pages are read up to 2 MiB, at most 5 redirects
+  are followed, and the text handed to the model is capped.
+- **Identifies itself.** Requests carry a `ChandelierUI/<version>` user agent
+  with a link to this repository.
+- **Rate-limits the built-in search.** The bundled SearXNG is used only after
+  you accept the consent text in [docs/search-consent.md](docs/search-consent.md),
+  and at most one query is sent every 2 seconds.
+- **Keeps keys in the OS keyring.** Search API keys are stored like provider
+  keys and are never returned to the UI.
+
+### What it does not do
+
+- It does not get around blocks. When a search engine answers with a CAPTCHA,
+  "too many requests", "access denied" or a similar block, that engine is
+  stopped. The app does not retry it, rotate user agents or IP addresses, use
+  proxies, or solve CAPTCHAs.
+- It does not crawl. Pages are fetched one at a time, only when the model asks
+  and the call is allowed. Links are not followed on their own.
+- It does not log in, submit forms, or send cookies to the sites it fetches.
+- It does not send your searches or fetched pages to any server run by this
+  project.
