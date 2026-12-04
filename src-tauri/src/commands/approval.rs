@@ -56,13 +56,16 @@ impl Drop for Pending<'_> {
 }
 
 pub(super) async fn policy(pool: &SqlitePool, tool: &str) -> Result<Policy, Error> {
-    let settings = storage::get_settings(pool).await?;
-    // An unreadable entry falls back to asking rather than failing the run.
-    Ok(settings
+    Ok(policy_in(&storage::get_settings(pool).await?, tool))
+}
+
+/// An unreadable entry falls back to asking rather than failing the run.
+pub(super) fn policy_in(settings: &HashMap<String, serde_json::Value>, tool: &str) -> Policy {
+    settings
         .get(POLICIES)
         .and_then(|policies| policies.get(tool))
         .and_then(|value| serde_json::from_value(value.clone()).ok())
-        .unwrap_or_default())
+        .unwrap_or_default()
 }
 
 impl Approvals {

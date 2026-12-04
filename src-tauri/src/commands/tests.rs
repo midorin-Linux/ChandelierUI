@@ -1199,7 +1199,10 @@ fn errors_cross_ipc_as_kind_and_message() {
 }
 
 fn stream_with(events: &[serde_json::Value]) -> CompletionStream {
-    let mut stream = CompletionStream::default();
+    let mut stream = CompletionStream {
+        tools_offered: true,
+        ..Default::default()
+    };
     for event in events {
         stream
             .event(event.to_string().as_bytes(), 1.0, &mut |_| Ok(()))
@@ -1341,6 +1344,12 @@ fn sends_tools_and_tool_messages_in_openai_shape() {
     assert_eq!(wire["tools"][0]["function"]["name"], "get_time");
 }
 
+fn agent_payload(base: String) -> ChatPayload {
+    let mut chat = payload(base, "off");
+    chat.tools = super::tools::definitions(&Default::default());
+    chat
+}
+
 /// Serves one SSE body per connection, in order, and returns each request.
 async fn sequential_server(bodies: Vec<String>) -> (String, tokio::task::JoinHandle<Vec<String>>) {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -1400,7 +1409,7 @@ async fn agent_runs_tools_and_feeds_results_back() {
     let trace = std::sync::Mutex::new(Vec::new());
     let run = run_agent(
         &http_client().unwrap(),
-        payload(base, "off"),
+        agent_payload(base),
         cancel,
         &trace,
         |event| {
@@ -1444,7 +1453,7 @@ async fn agent_stops_at_the_step_limit_and_reports_tool_errors_to_the_model() {
     let (_cancel_tx, cancel) = tokio::sync::watch::channel(false);
     let run = run_agent(
         &http_client().unwrap(),
-        payload(base, "off"),
+        agent_payload(base),
         cancel,
         &Default::default(),
         |_| Ok(()),
@@ -1464,7 +1473,7 @@ async fn agent_cancel_stops_a_running_tool() {
     let (cancel_tx, cancel) = tokio::sync::watch::channel(false);
     let run = run_agent(
         &http_client().unwrap(),
-        payload(base, "off"),
+        agent_payload(base),
         cancel,
         &Default::default(),
         |_| Ok(()),
@@ -1651,6 +1660,13 @@ async fn tools_reject_bad_arguments_and_unset_search() {
         .map(|tool| tool["function"]["name"].as_str().unwrap().to_owned())
         .collect();
     assert_eq!(names, ["get_current_time", "web_fetch"]);
+    let denied = std::collections::HashMap::from([(
+        "tools.approval".to_owned(),
+        serde_json::json!({"web_fetch": "deny"}),
+    )]);
+    let offered = super::tools::definitions(&denied);
+    assert_eq!(offered.len(), 1);
+    assert_eq!(offered[0]["function"]["name"], "get_current_time");
 }
 
 #[tokio::test]
@@ -1662,4 +1678,56 @@ async fn search_key_accounts_are_not_chat_presets() {
         .await
         .unwrap_err();
     assert!(matches!(error, Error::UnknownPreset(_)));
+}
+
+#[tokio::test]
+async fn plain_chat_still_rejects_tool_only_replies() {
+    // Some servers emit tool calls even when none were offered.
+    let body = tool_call_body("a", "get_time", "{}");
+    let (base, _server) = server("200 OK", &body).await;
+    let result = complete(&http_client().unwrap(), payload(base, "off"), |_| Ok(())).await;
+    assert_eq!(result.error_kind, Some(ErrorKind::InvalidResponse));
+}
+
+/// Checks how a real server streams tool calls (llama.cpp, vLLM, ...):
+/// `LLM_BASE_URL=http://127.0.0.1:8080/v1 LLM_MODEL=qwen cargo test -- --ignored live_tool_calls --nocapture`
+#[tokio::test]
+#[ignore]
+async fn live_tool_calls() {
+    let base = std::env::var("LLM_BASE_URL").expect("set LLM_BASE_URL");
+    let model = std::env::var("LLM_MODEL").expect("set LLM_MODEL");
+    let mut chat: ChatPayload = serde_json::from_value(serde_json::json!({
+        "provider": {"base_url": base},
+        "request": {"model": model, "messages": [{"role": "user", "content": "What time is it now? Use the tool."}], "reasoning_effort": "off"}
+    }))
+    .unwrap();
+    chat.tools = super::tools::definitions(&Default::default());
+    let tools = super::tools::Tools::new().unwrap();
+    let pool = crate::storage::tests::memory_pool().await;
+    let (_cancel_tx, cancel) = tokio::sync::watch::channel(false);
+    let run = super::agent::run_agent(
+        &http_client().unwrap(),
+        chat,
+        cancel,
+        &Default::default(),
+        |_| Ok(()),
+        |call| {
+            println!("tool call: {call:?}");
+            let (tools, pool) = (&tools, &pool);
+            async move { super::tools::execute(tools, pool, &call).await }
+        },
+    )
+    .await;
+    for completion in &run.completions {
+        println!(
+            "{:?} {:?}",
+            completion.metrics.finish_reason, completion.error
+        );
+    }
+    println!("{:#?}", run.messages);
+    assert!(
+        run.messages
+            .iter()
+            .any(|message| !message.tool_calls.is_empty())
+    );
 }

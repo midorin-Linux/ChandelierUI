@@ -142,6 +142,9 @@ pub(super) struct CompletionStream {
     pub(super) metrics: CompletionMetrics,
     pub(super) intervals: ChunkIntervals,
     pub(super) tool_calls: Vec<PendingToolCall>,
+    /// Tools were offered, so a reply of tool calls alone is complete. Without
+    /// tools it stays an error: some servers emit calls anyway.
+    pub(super) tools_offered: bool,
     /// The provider's text or the underlying cause of a failure, for `error_detail`.
     pub(super) cause: String,
 }
@@ -383,7 +386,7 @@ impl CompletionStream {
                 "Chat provider returned a tool call without a name.",
             ));
         }
-        if self.text.trim().is_empty() && self.tool_calls.is_empty() {
+        if self.text.trim().is_empty() && (self.tool_calls.is_empty() || !self.tools_offered) {
             return Err(Error::InvalidResponse(
                 "Chat provider returned no assistant text (empty or tool-only response).",
             ));

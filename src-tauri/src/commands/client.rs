@@ -315,7 +315,10 @@ pub(super) async fn complete_cancellable(
             Some(Error::InvalidInput("Could not encode the chat request.")),
         );
     };
-    let mut stream = CompletionStream::default();
+    let mut stream = CompletionStream {
+        tools_offered: !payload.tools.is_empty(),
+        ..Default::default()
+    };
     let started = Instant::now();
     let Ok(http_request) =
         build_chat_request(&url, Bytes::from(body), payload.provider.api_key.as_deref())

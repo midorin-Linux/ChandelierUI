@@ -10,7 +10,11 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use sqlx::SqlitePool;
 
-use super::{agent::ToolOutput, types::ToolCall};
+use super::{
+    agent::ToolOutput,
+    approval::{Policy, policy_in},
+    types::ToolCall,
+};
 
 const USER_AGENT: &str = concat!(
     "ChandelierUI/",
@@ -70,6 +74,11 @@ pub(super) fn definitions(settings: &HashMap<String, Value>) -> Vec<Value> {
             string_parameter("query", "The search query."),
         ));
     }
+    // A tool the user denied is not offered at all.
+    tools.retain(|tool| {
+        let name = tool["function"]["name"].as_str().unwrap_or("");
+        policy_in(settings, name) != Policy::Deny
+    });
     tools
 }
 
