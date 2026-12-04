@@ -1405,7 +1405,7 @@ async fn agent_runs_tools_and_feeds_results_back() {
             events.push(event);
             Ok(())
         },
-        async |call| Ok(format!("{} says noon", call.name)),
+        |call| async move { Ok(format!("{} says noon", call.name)) },
     )
     .await;
     assert!(!run.step_limit_reached);
@@ -1437,7 +1437,7 @@ async fn agent_stops_at_the_step_limit_and_reports_tool_errors_to_the_model() {
         payload(base, "off"),
         cancel,
         |_| Ok(()),
-        async |_| Err("bad arguments".into()),
+        |_| async { Err("bad arguments".into()) },
     )
     .await;
     assert!(run.step_limit_reached);
@@ -1456,12 +1456,89 @@ async fn agent_cancel_stops_a_running_tool() {
         payload(base, "off"),
         cancel,
         |_| Ok(()),
-        async |_| {
+        |_| {
             let _ = cancel_tx.send(true);
-            std::future::pending().await
+            std::future::pending()
         },
     )
     .await;
     assert_eq!(run.messages.len(), 1);
     assert!(!run.messages[0].tool_calls.is_empty());
+}
+
+#[tokio::test]
+async fn approval_policies_and_session_allows() {
+    use super::approval::{Approvals, Decision, Policy};
+    let approvals = std::sync::Arc::new(Approvals::default());
+    let never = |_| -> Result<(), Error> { panic!("must not ask") };
+    assert!(approvals.check(Policy::Allow, "s", "t", never).await);
+    assert!(!approvals.check(Policy::Deny, "s", "t", never).await);
+
+    let answer = |decision| {
+        let approvals = approvals.clone();
+        move |id: String| {
+            tokio::spawn(async move { assert!(approvals.respond(&id, decision)) });
+            Ok(())
+        }
+    };
+    assert!(
+        !approvals
+            .check(Policy::Ask, "s", "t", answer(Decision::Deny))
+            .await
+    );
+    assert!(
+        approvals
+            .check(Policy::Ask, "s", "t", answer(Decision::Once))
+            .await
+    );
+    assert!(
+        approvals
+            .check(Policy::Ask, "s", "t", answer(Decision::Session))
+            .await
+    );
+    // Remembered for this session and tool only.
+    assert!(approvals.check(Policy::Ask, "s", "t", never).await);
+    assert!(
+        !approvals
+            .check(Policy::Ask, "s", "other", |_| Err(Error::Channel))
+            .await
+    );
+    assert!(
+        !approvals
+            .check(Policy::Ask, "s2", "t", |_| Err(Error::Channel))
+            .await
+    );
+}
+
+#[tokio::test]
+async fn cancelled_approval_wait_leaves_nothing_pending() {
+    use super::approval::{Approvals, Decision, Policy};
+    let approvals = Approvals::default();
+    let mut asked = None;
+    let wait = approvals.check(Policy::Ask, "s", "t", |id| {
+        asked = Some(id);
+        Ok(())
+    });
+    assert!(
+        tokio::time::timeout(Duration::from_millis(20), wait)
+            .await
+            .is_err()
+    );
+    assert!(!approvals.respond(&asked.unwrap(), Decision::Once));
+}
+
+#[tokio::test]
+async fn unset_or_unreadable_policy_asks() {
+    use super::approval::{Policy, policy};
+    let pool = crate::storage::tests::memory_pool().await;
+    assert_eq!(policy(&pool, "t").await.unwrap(), Policy::Ask);
+    crate::storage::set_setting(
+        &pool,
+        "tools.approval",
+        &serde_json::json!({"t": "allow", "u": "bogus"}),
+    )
+    .await
+    .unwrap();
+    assert_eq!(policy(&pool, "t").await.unwrap(), Policy::Allow);
+    assert_eq!(policy(&pool, "u").await.unwrap(), Policy::Ask);
 }

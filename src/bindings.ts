@@ -10,8 +10,9 @@ export const commands = {
 	 *  Like `chat_completion`, but runs the tool calls the model asks for and calls it
 	 *  again with their results; see `agent::run_agent`.
 	 */
-	agentChat: (payload: ChatPayload_Deserialize, onEvent: Channel<AgentEvent>, options?: InvokeOptions) => __TAURI_INVOKE<AgentRun_Serialize>("agent_chat", { payload, onEvent }, options),
+	agentChat: (sessionId: string, payload: ChatPayload_Deserialize, onEvent: Channel<AgentEvent>, options?: InvokeOptions) => __TAURI_INVOKE<AgentRun_Serialize>("agent_chat", { sessionId, payload, onEvent }, options),
 	cancelChat: (options?: InvokeOptions) => __TAURI_INVOKE<void>("cancel_chat", undefined, options),
+	respondApproval: (requestId: string, decision: Decision, options?: InvokeOptions) => __TAURI_INVOKE<null>("respond_approval", { requestId, decision }, options),
 	listModels: (provider: Provider_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<Model_Serialize[]>("list_models", { provider }, options),
 	setApiKey: (providerId: string, key: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_api_key", { providerId, key }, options),
 	deleteApiKey: (providerId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_api_key", { providerId }, options),
@@ -44,7 +45,9 @@ export type AgentEvent = {
 	type: "delta",
 } & CompletionDelta | {
 	type: "toolCall",
-} & ToolCall | { type: "toolResult"; id: string; content: string; is_error: boolean };
+} & ToolCall | 
+/**  Answer with `respond_approval(request_id, ...)`; the run waits until then. */
+({ type: "approvalRequest"; request_id: string; call: ToolCall }) & { content?: never; id?: never; is_error?: never } | ({ type: "toolResult"; id: string; content: string; is_error: boolean }) & { call?: never; request_id?: never };
 
 export type AgentRun = AgentRun_Serialize | AgentRun_Deserialize;
 
@@ -166,6 +169,8 @@ export type CompletionMetrics_Serialize = {
 	finish_reason: string | null,
 	timed_out: boolean,
 };
+
+export type Decision = "once" | "session" | "deny";
 
 export type ErrorKind = "database" | "notFound" | "invalidInput" | "keyring" | "preset" | "network" | "timeout" | "cancelled" | "httpStatus" | "invalidResponse" | "providerError" | "channel" | "opener" | "export";
 

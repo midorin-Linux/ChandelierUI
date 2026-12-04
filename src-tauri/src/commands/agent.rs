@@ -22,6 +22,11 @@ pub(super) const MAX_MODEL_CALLS: usize = 16;
 pub enum AgentEvent {
     Delta(CompletionDelta),
     ToolCall(ToolCall),
+    /// Answer with `respond_approval(request_id, ...)`; the run waits until then.
+    ApprovalRequest {
+        request_id: String,
+        call: ToolCall,
+    },
     ToolResult {
         id: String,
         content: String,
@@ -53,12 +58,12 @@ pub(super) fn cancelled(cancel: &watch::Receiver<bool>) -> impl Future<Output = 
     }
 }
 
-pub(super) async fn run_agent(
+pub(super) async fn run_agent<F: Future<Output = ToolOutput>>(
     client: &HttpClient,
     mut payload: ChatPayload,
     cancel: watch::Receiver<bool>,
     mut on_event: impl FnMut(AgentEvent) -> Result<(), Error>,
-    mut call_tool: impl AsyncFnMut(&ToolCall) -> ToolOutput,
+    mut call_tool: impl FnMut(ToolCall) -> F,
 ) -> AgentRun {
     let mut run = AgentRun {
         messages: Vec::new(),
@@ -92,7 +97,7 @@ pub(super) async fn run_agent(
             let output = tokio::select! {
                 biased;
                 () = cancelled(&cancel) => return run,
-                output = call_tool(&call) => output,
+                output = call_tool(call.clone()) => output,
             };
             let is_error = output.is_err();
             let content = match output {

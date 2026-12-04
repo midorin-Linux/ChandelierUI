@@ -1,4 +1,5 @@
 pub mod agent;
+pub mod approval;
 mod client;
 pub mod export;
 pub mod licenses;
@@ -104,6 +105,8 @@ async fn response_timeout(pool: &SqlitePool) -> Result<Option<Duration>, Error> 
 pub async fn agent_chat(
     client: State<'_, HttpClient>,
     db: State<'_, Db>,
+    approvals: State<'_, approval::Approvals>,
+    session_id: String,
     mut payload: ChatPayload,
     on_event: Channel<agent::AgentEvent>,
 ) -> Result<agent::AgentRun, Error> {
@@ -117,12 +120,37 @@ pub async fn agent_chat(
             let _ = cancel_tx.send(true);
         }
     });
+    let (pool, approvals, session_id) = (&db.0, approvals.inner(), session_id.as_str());
     let run = agent::run_agent(
         client.inner(),
         payload,
         cancel,
         |event| on_event.send(event).map_err(|_| Error::Channel),
-        async |call| Err(format!("Unknown tool: {}", call.name)),
+        |call| {
+            let events = on_event.clone();
+            async move {
+                let policy = approval::policy(pool, &call.name)
+                    .await
+                    .map_err(|error| error.to_string())?;
+                let ask = |request_id| {
+                    events
+                        .send(agent::AgentEvent::ApprovalRequest {
+                            request_id,
+                            call: call.clone(),
+                        })
+                        .map_err(|_| Error::Channel)
+                };
+                if !approvals.check(policy, session_id, &call.name, ask).await {
+                    // The user's reason, if any, is not passed on to the model.
+                    return Err(match policy {
+                        approval::Policy::Deny => "This tool is disabled in the user's settings.",
+                        _ => "The user denied this tool call.",
+                    }
+                    .into());
+                }
+                Err(format!("Unknown tool: {}", call.name))
+            }
+        },
     )
     .await;
     tracing::info!(

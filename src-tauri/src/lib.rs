@@ -36,6 +36,7 @@ pub fn run() {
     builder
         .plugin(tauri_plugin_opener::init())
         .manage(commands::http_client().expect("could not initialize chat HTTP client"))
+        .manage(commands::approval::Approvals::default())
         .setup(|app| {
             let log_dir = app.path().app_log_dir().ok();
             init_logging(log_dir.clone());
@@ -104,6 +105,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::chat_completion,
             commands::agent_chat,
             commands::cancel_chat,
+            commands::approval::respond_approval,
             commands::list_models,
             commands::secrets::set_api_key,
             commands::secrets::delete_api_key,
