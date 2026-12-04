@@ -1,7 +1,7 @@
 //! The agent loop: call the model, run the tool calls it asks for, feed the
 //! results back, and repeat until it answers without tools.
 
-use std::future::Future;
+use std::{future::Future, sync::Mutex};
 
 use serde::Serialize;
 use specta::Type;
@@ -12,7 +12,13 @@ use super::{
     metrics::MeasuredCompletion,
     types::{ChatPayload, CompletionDelta, Message, Role, ToolCall},
 };
-use crate::error::Error;
+use crate::{
+    error::Error,
+    storage::{
+        now_ms,
+        runs::{Step, StepKind},
+    },
+};
 
 /// Model calls per run; a model that keeps calling tools is stopped here.
 pub(super) const MAX_MODEL_CALLS: usize = 16;
@@ -62,6 +68,7 @@ pub(super) async fn run_agent<F: Future<Output = ToolOutput>>(
     client: &HttpClient,
     mut payload: ChatPayload,
     cancel: watch::Receiver<bool>,
+    trace: &Mutex<Vec<Step>>,
     mut on_event: impl FnMut(AgentEvent) -> Result<(), Error>,
     mut call_tool: impl FnMut(ToolCall) -> F,
 ) -> AgentRun {
@@ -71,10 +78,21 @@ pub(super) async fn run_agent<F: Future<Output = ToolOutput>>(
         step_limit_reached: false,
     };
     for _ in 0 .. MAX_MODEL_CALLS {
+        let started_at = now_ms();
         let completion = complete_cancellable(client, &payload, cancelled(&cancel), |delta| {
             on_event(AgentEvent::Delta(delta))
         })
         .await;
+        trace.lock().expect("trace lock").push(Step {
+            kind: StepKind::ModelCall,
+            started_at,
+            ended_at: now_ms(),
+            data: serde_json::json!({
+                "model": payload.request.model,
+                "error_kind": completion.error_kind,
+                "metrics": completion.metrics,
+            }),
+        });
         let reply = completion
             .error
             .is_none()

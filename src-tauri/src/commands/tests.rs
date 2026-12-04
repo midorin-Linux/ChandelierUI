@@ -1397,10 +1397,12 @@ async fn agent_runs_tools_and_feeds_results_back() {
     .await;
     let (_cancel_tx, cancel) = tokio::sync::watch::channel(false);
     let mut events = Vec::new();
+    let trace = std::sync::Mutex::new(Vec::new());
     let run = run_agent(
         &http_client().unwrap(),
         payload(base, "off"),
         cancel,
+        &trace,
         |event| {
             events.push(event);
             Ok(())
@@ -1410,6 +1412,14 @@ async fn agent_runs_tools_and_feeds_results_back() {
     .await;
     assert!(!run.step_limit_reached);
     assert_eq!(run.completions.len(), 2);
+    let steps = trace.into_inner().unwrap();
+    assert_eq!(steps.len(), 2);
+    assert!(
+        steps
+            .iter()
+            .all(|step| step.kind == crate::storage::runs::StepKind::ModelCall)
+    );
+    assert_eq!(steps[0].data["model"], "local-model");
     assert_eq!(run.messages.len(), 3);
     assert_eq!(run.messages[1].role, Role::Tool);
     assert_eq!(run.messages[2].content, "It is noon.");
@@ -1436,6 +1446,7 @@ async fn agent_stops_at_the_step_limit_and_reports_tool_errors_to_the_model() {
         &http_client().unwrap(),
         payload(base, "off"),
         cancel,
+        &Default::default(),
         |_| Ok(()),
         |_| async { Err("bad arguments".into()) },
     )
@@ -1455,6 +1466,7 @@ async fn agent_cancel_stops_a_running_tool() {
         &http_client().unwrap(),
         payload(base, "off"),
         cancel,
+        &Default::default(),
         |_| Ok(()),
         |_| {
             let _ = cancel_tx.send(true);

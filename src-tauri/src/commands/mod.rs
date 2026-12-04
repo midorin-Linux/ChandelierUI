@@ -26,7 +26,10 @@ use types::{ChatPayload, CompletionDelta, Model, Provider};
 
 use crate::{
     error::{Error, ErrorKind},
-    storage::Db,
+    storage::{
+        Db, now_ms,
+        runs::{Step, StepKind},
+    },
 };
 
 struct CancelGuard<'a>(&'a HttpClient, u64);
@@ -123,12 +126,23 @@ pub async fn agent_chat(
             let _ = cancel_tx.send(true);
         }
     });
-    let (pool, approvals, tools, session_id) =
+    let (pool, approvals, tools, session) =
         (&db.0, approvals.inner(), tools.inner(), session_id.as_str());
+    let trace = std::sync::Mutex::new(Vec::new());
+    let record = |kind, started_at, data| {
+        trace.lock().expect("trace lock").push(Step {
+            kind,
+            started_at,
+            ended_at: now_ms(),
+            data,
+        })
+    };
+    let started_at = now_ms();
     let run = agent::run_agent(
         client.inner(),
         payload,
-        cancel,
+        cancel.clone(),
+        &trace,
         |event| on_event.send(event).map_err(|_| Error::Channel),
         |call| {
             let events = on_event.clone();
@@ -139,7 +153,9 @@ pub async fn agent_chat(
                 let policy = approval::policy(pool, &call.name)
                     .await
                     .map_err(|error| error.to_string())?;
+                let mut asked_at = None;
                 let ask = |request_id| {
+                    asked_at = Some(now_ms());
                     events
                         .send(agent::AgentEvent::ApprovalRequest {
                             request_id,
@@ -147,7 +163,16 @@ pub async fn agent_chat(
                         })
                         .map_err(|_| Error::Channel)
                 };
-                if !approvals.check(policy, session_id, &call.name, ask).await {
+                let approved = approvals.check(policy, session, &call.name, ask).await;
+                if let Some(asked_at) = asked_at {
+                    let data = serde_json::json!({
+                        "tool": call.name,
+                        "call_id": call.id,
+                        "approved": approved,
+                    });
+                    record(StepKind::Approval, asked_at, data);
+                }
+                if !approved {
                     // The user's reason, if any, is not passed on to the model.
                     return Err(match policy {
                         approval::Policy::Deny => "This tool is disabled in the user's settings.",
@@ -155,14 +180,43 @@ pub async fn agent_chat(
                     }
                     .into());
                 }
-                tools::execute(tools, pool, &call).await
+                let started_at = now_ms();
+                let output = tools::execute(tools, pool, &call).await;
+                let data = serde_json::json!({
+                    "tool": call.name,
+                    "call_id": call.id,
+                    "arguments": call.arguments,
+                    "is_error": output.is_err(),
+                });
+                record(StepKind::ToolCall, started_at, data);
+                output
             }
         },
     )
     .await;
+    let status = if *cancel.borrow() {
+        "cancelled"
+    } else if run.step_limit_reached {
+        "step_limit"
+    } else if run
+        .completions
+        .last()
+        .is_some_and(|last| last.error.is_some())
+    {
+        "failed"
+    } else {
+        "completed"
+    };
+    let steps = trace.into_inner().expect("trace lock");
+    // The trace is best effort: failing to save it does not fail the reply.
+    if let Err(error) =
+        crate::storage::runs::save(pool, session, started_at, now_ms(), status, steps).await
+    {
+        tracing::warn!(%error, "could not save the agent trace");
+    }
     tracing::info!(
+        status,
         model_calls = run.completions.len(),
-        step_limit_reached = run.step_limit_reached,
         "agent run finished"
     );
     Ok(run)

@@ -297,3 +297,63 @@ async fn session_saved_before_provider_id_still_loads() {
     assert_eq!(loaded.data.provider_id, None);
     assert_eq!(loaded.data.model, "m");
 }
+
+#[tokio::test]
+async fn runs_store_steps_and_leave_approval_waits_out_of_active_time() {
+    use super::runs::{Step, StepKind, save};
+    let pool = memory_pool().await;
+    let session = sessions::create(&pool, &data("hi")).await.unwrap();
+    let step = |kind, started_at, ended_at| Step {
+        kind,
+        started_at,
+        ended_at,
+        data: json!({}),
+    };
+    let id = save(
+        &pool,
+        &session.id,
+        1000,
+        2000,
+        "completed",
+        vec![
+            step(StepKind::ToolCall, 1700, 1800),
+            step(StepKind::ModelCall, 1000, 1100),
+            step(StepKind::Approval, 1100, 1600),
+            step(StepKind::ModelCall, 1800, 2000),
+        ],
+    )
+    .await
+    .unwrap();
+    let (active_ms,): (i64,) = sqlx::query_as("SELECT active_ms FROM runs WHERE id = ?1")
+        .bind(&id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(active_ms, 500);
+    let kinds: Vec<(String,)> =
+        sqlx::query_as("SELECT kind FROM steps WHERE run_id = ?1 ORDER BY seq")
+            .bind(&id)
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    let kinds: Vec<_> = kinds.into_iter().map(|(kind,)| kind).collect();
+    assert_eq!(kinds, ["model_call", "approval", "tool_call", "model_call"]);
+
+    assert!(
+        save(&pool, &session.id, 0, 1, "bogus", vec![])
+            .await
+            .is_err()
+    );
+    assert!(
+        save(&pool, "missing", 0, 1, "completed", vec![])
+            .await
+            .is_err()
+    );
+
+    sessions::delete(&pool, &session.id).await.unwrap();
+    let (left,): (i64,) = sqlx::query_as("SELECT count(*) FROM steps")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(left, 0);
+}

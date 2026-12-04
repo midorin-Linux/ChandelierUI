@@ -1,4 +1,5 @@
 pub mod attempts;
+pub mod runs;
 pub mod sessions;
 mod settings;
 #[cfg(test)]
