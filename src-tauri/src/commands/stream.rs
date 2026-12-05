@@ -437,10 +437,10 @@ impl CompletionStream {
                 tool_calls: self
                     .tool_calls
                     .into_iter()
-                    .enumerate()
-                    .map(|(position, call)| ToolCall {
+                    .map(|call| ToolCall {
+                        // Unique across the whole history: servers match results by id.
                         id: if call.id.is_empty() {
-                            format!("call_{position}")
+                            format!("call_{}", uuid::Uuid::now_v7().simple())
                         } else {
                             call.id
                         },

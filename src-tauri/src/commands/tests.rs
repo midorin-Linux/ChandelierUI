@@ -1286,13 +1286,20 @@ fn accepts_unindexed_whole_and_object_argument_tool_calls() {
 #[test]
 fn fills_missing_tool_call_ids_and_arguments_and_rejects_nameless_calls() {
     let calls = calls_of(stream_with(&[tool_event(
+        serde_json::json!([
+            {"index": 0, "function": {"name": "get_time"}},
+            {"index": 1, "function": {"name": "get_time"}},
+        ]),
+        Some("tool_calls"),
+    )]));
+    assert!(calls[0].id.starts_with("call_"), "{}", calls[0].id);
+    assert_ne!(calls[0].id, calls[1].id);
+    assert_eq!(calls[0].arguments, "{}");
+    let again = calls_of(stream_with(&[tool_event(
         serde_json::json!([{"index": 0, "function": {"name": "get_time"}}]),
         Some("tool_calls"),
     )]));
-    assert_eq!(
-        (calls[0].id.as_str(), calls[0].arguments.as_str()),
-        ("call_0", "{}")
-    );
+    assert_ne!(again[0].id, calls[0].id);
     let nameless = stream_with(&[tool_event(
         serde_json::json!([{"index": 0, "id": "a", "function": {"arguments": "{}"}}]),
         Some("tool_calls"),
