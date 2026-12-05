@@ -4,9 +4,10 @@
 
 | Version | Supported          |
 | ------- | ------------------ |
-| 0.1.x   | :white_check_mark: |
+| 0.3.x   | :white_check_mark: |
+| < 0.3   | :x:                |
 
-Security fixes are applied to the latest `0.1.x` release and the `master` branch.
+Security fixes are applied to the latest `0.3.x` release and the `master` branch.
 
 ## Reporting a Vulnerability
 

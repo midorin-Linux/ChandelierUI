@@ -1,6 +1,6 @@
 [package]
 name = "chandelier-ui"
-version = "0.2.0"
+version = "0.3.0"
 description = "Local LLM chat and inference analytics"
 authors = ["midorin-Linux <moriya@suwako.me>"]
 license = "Apache-2.0"

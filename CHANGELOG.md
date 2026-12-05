@@ -7,13 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-05
+
 ### Added
 
-- **Tool calling**: Streamed `tool_calls` are parsed in the backend, which now runs an agent loop: it runs the tools the model asks for and calls the model again with their results, up to 16 model calls per reply.
-- **Tools**: `get_current_time`, `web_search` (your own SearXNG, the Brave Search API, or the built-in SearXNG once it is bundled) and `web_fetch` (public pages only, robots.txt honoured, converted to Markdown).
-- **Approval**: Each tool can be set to always allow, ask every time (the default), or deny. When asked, you can allow once, allow for the session, or deny.
-- **Agent traces**: Each agent run is stored with its model calls, tool calls and approval waits. Time spent waiting for approval is left out of the run's latency.
-- **Web access policy**: [SECURITY.md](SECURITY.md) states what the app does and does not do when it reads the web, and the built-in search asks for versioned consent ([docs/search-consent.md](docs/search-consent.md)).
+- **Tool calling**: The model can call tools while it answers. The backend runs an agent loop: it runs the tools the model asks for and calls the model again with their results, up to 16 model calls per reply. Tools are off until you turn them on under Settings → Tools, because some servers reject requests that carry tools.
+- **Tools**: `get_current_time`, `web_search` (your own SearXNG or the Brave Search API; the built-in SearXNG once it is bundled) and `web_fetch` (public pages only, robots.txt honoured, converted to Markdown, 12,000 characters by default and adjustable).
+- **Tool calls in the chat**: Each call is shown in the reply and opens to its arguments and result. The calls stay with the reply and are sent to the model again with the history.
+- **Approval**: Each tool can be set to always allow, ask every time (the default), or deny. When asked, you can allow once, allow in this chat, or deny; a `web_fetch` prompt shows the whole URL.
+- **Agent traces**: Each agent run is stored with its model calls, tool calls and approval waits, including runs that were cancelled. Time spent waiting for approval is left out of the run's latency.
+- **Web access policy**: [SECURITY.md](SECURITY.md) states what the app does and does not do when it reads the web, what it cannot prevent (instructions hidden in fetched pages), and the built-in search asks for versioned consent ([docs/search-consent.md](docs/search-consent.md)).
+
+### Changed
+
+- Each model call of a reply is stored as its own attempt in Analysis.
 
 ### AGPL components
 
@@ -68,7 +75,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Desktop integration**: Custom frameless title bar, single-instance focus handling, persistent window position/size/maximized state, daily rotating log files, and an About section in Settings to locate bundled third-party license notices.
 - **Release distribution**: Windows x64 (NSIS) and Linux x64 (`.deb`, `.rpm`) packages with bundled `THIRD_PARTY_LICENSES.txt` and `SHA256SUMS` verification files.
 
-[Unreleased]: https://github.com/midorin-Linux/ChandelierUI/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/midorin-Linux/ChandelierUI/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/midorin-Linux/ChandelierUI/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/midorin-Linux/ChandelierUI/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/midorin-Linux/ChandelierUI/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/midorin-Linux/ChandelierUI/releases/tag/v0.1.0
