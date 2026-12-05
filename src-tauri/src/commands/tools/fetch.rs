@@ -6,7 +6,7 @@ use std::{
     collections::HashMap,
     net::{IpAddr, Ipv4Addr, SocketAddr},
     sync::{Arc, Mutex},
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use reqwest::{
@@ -27,11 +27,13 @@ const MAX_ROBOTS_BYTES: usize = 512 * 1024;
 const MAX_OUTPUT_CHARS: usize = 40_000;
 /// The product token robots.txt rules are matched against.
 const ROBOTS_AGENT: &str = "ChandelierUI";
+/// How long a robots.txt answer is reused; RFC 9309 asks for at most 24 hours.
+const ROBOTS_TTL: Duration = Duration::from_secs(24 * 60 * 60);
 
 pub(super) struct Fetcher {
     client: Client,
-    // ponytail: unbounded per-origin cache for the app's lifetime; add expiry if it grows.
-    robots: Mutex<HashMap<String, Arc<Robot>>>,
+    /// Per origin: the parsed rules and when they were fetched.
+    robots: Mutex<HashMap<String, (Instant, Arc<Robot>)>>,
 }
 
 fn public_v4(ip: Ipv4Addr) -> bool {
@@ -201,7 +203,8 @@ impl Fetcher {
             .lock()
             .expect("robots lock")
             .get(&origin)
-            .cloned();
+            .filter(|(fetched_at, _)| fetched_at.elapsed() < ROBOTS_TTL)
+            .map(|(_, robot)| robot.clone());
         let robot = match cached {
             Some(robot) => robot,
             None => {
@@ -220,10 +223,10 @@ impl Fetcher {
                     return false;
                 };
                 let robot = Arc::new(robot);
-                self.robots
-                    .lock()
-                    .expect("robots lock")
-                    .insert(origin, robot.clone());
+                let mut cache = self.robots.lock().expect("robots lock");
+                // Expired entries go on every miss, so the cache stays bounded by a day of use.
+                cache.retain(|_, (fetched_at, _)| fetched_at.elapsed() < ROBOTS_TTL);
+                cache.insert(origin, (Instant::now(), robot.clone()));
                 robot
             }
         };
