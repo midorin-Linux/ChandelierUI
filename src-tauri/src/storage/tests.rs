@@ -69,6 +69,7 @@ fn node(id: &str, parent: Option<&str>, role: NodeRole, text: &str) -> MessageNo
         content: text.into(),
         reasoning: String::new(),
         reasoning_ms: None,
+        tool_steps: Vec::new(),
         created_at: 1,
     }
 }
@@ -194,6 +195,37 @@ async fn tree_roundtrips_with_null_heads_and_reasoning() {
 }
 
 #[tokio::test]
+async fn tool_steps_roundtrip_and_are_omitted_when_empty() {
+    use crate::types::{Message, Role, ToolCall};
+    let pool = memory_pool().await;
+    let mut tree = data("hi");
+    let mut reply = node("a1", Some("u1"), NodeRole::Assistant, "noon");
+    reply.tool_steps = vec![
+        Message {
+            role: Role::Assistant,
+            tool_calls: vec![ToolCall {
+                id: "c".into(),
+                name: "get_current_time".into(),
+                arguments: "{}".into(),
+            }],
+            ..Default::default()
+        },
+        Message {
+            role: Role::Tool,
+            content: "12:00".into(),
+            tool_call_id: Some("c".into()),
+            ..Default::default()
+        },
+    ];
+    tree.messages.push(reply);
+    tree.branches.insert("main".into(), Some("a1".into()));
+    let id = sessions::create(&pool, &tree).await.unwrap().id;
+    assert_eq!(sessions::load(&pool, &id).await.unwrap().data, tree);
+    let plain = serde_json::to_value(data("hi")).unwrap();
+    assert!(plain["messages"][0].get("tool_steps").is_none());
+}
+
+#[tokio::test]
 async fn schema_version_1_row_is_rejected_on_load() {
     let pool = memory_pool().await;
     sqlx::query(
@@ -296,4 +328,64 @@ async fn session_saved_before_provider_id_still_loads() {
     let loaded = sessions::load(&pool, "legacy").await.unwrap();
     assert_eq!(loaded.data.provider_id, None);
     assert_eq!(loaded.data.model, "m");
+}
+
+#[tokio::test]
+async fn runs_store_steps_and_leave_approval_waits_out_of_active_time() {
+    use super::runs::{Step, StepKind, save};
+    let pool = memory_pool().await;
+    let session = sessions::create(&pool, &data("hi")).await.unwrap();
+    let step = |kind, started_at, ended_at| Step {
+        kind,
+        started_at,
+        ended_at,
+        data: json!({}),
+    };
+    let id = save(
+        &pool,
+        &session.id,
+        1000,
+        2000,
+        "completed",
+        vec![
+            step(StepKind::ToolCall, 1700, 1800),
+            step(StepKind::ModelCall, 1000, 1100),
+            step(StepKind::Approval, 1100, 1600),
+            step(StepKind::ModelCall, 1800, 2000),
+        ],
+    )
+    .await
+    .unwrap();
+    let (active_ms,): (i64,) = sqlx::query_as("SELECT active_ms FROM runs WHERE id = ?1")
+        .bind(&id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(active_ms, 500);
+    let kinds: Vec<(String,)> =
+        sqlx::query_as("SELECT kind FROM steps WHERE run_id = ?1 ORDER BY seq")
+            .bind(&id)
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    let kinds: Vec<_> = kinds.into_iter().map(|(kind,)| kind).collect();
+    assert_eq!(kinds, ["model_call", "approval", "tool_call", "model_call"]);
+
+    assert!(
+        save(&pool, &session.id, 0, 1, "bogus", vec![])
+            .await
+            .is_err()
+    );
+    assert!(
+        save(&pool, "missing", 0, 1, "completed", vec![])
+            .await
+            .is_err()
+    );
+
+    sessions::delete(&pool, &session.id).await.unwrap();
+    let (left,): (i64,) = sqlx::query_as("SELECT count(*) FROM steps")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(left, 0);
 }

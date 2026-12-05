@@ -108,3 +108,52 @@ test("the thinking time is kept once set", () => {
   assert.equal(state.message?.reasoning_ms, 1200)
   assert.equal(state.message?.content, "AB")
 })
+
+test("tool calls take the text before them and results follow", () => {
+  let state: CompletionStream = completionStream(
+    { attemptId: 0, isPending: false, message: null },
+    { type: "start", attemptId: 1 }
+  )
+  state = completionStream(state, {
+    type: "delta",
+    attemptId: 1,
+    delta: { content: "Let me check.", reasoning: "" },
+  })
+  const call = { id: "a", name: "web_fetch", arguments: "{}" }
+  state = completionStream(state, { type: "toolCall", attemptId: 1, call })
+  state = completionStream(state, {
+    type: "toolResult",
+    attemptId: 1,
+    id: "a",
+    content: "page",
+  })
+  state = completionStream(state, {
+    type: "delta",
+    attemptId: 1,
+    delta: { content: "Done", reasoning: "" },
+  })
+  assert.deepEqual(state.message, {
+    role: "assistant",
+    content: "Done",
+    reasoning: "",
+    tool_steps: [
+      {
+        role: "assistant",
+        content: "Let me check.",
+        reasoning: "",
+        tool_calls: [call],
+      },
+      { role: "tool", content: "page", tool_call_id: "a" },
+    ],
+  })
+  const finished = completionStream(state, {
+    type: "finish",
+    attemptId: 1,
+    succeeded: true,
+  })
+  assert.equal(
+    completionStream(finished, { type: "toolCall", attemptId: 1, call }),
+    finished,
+    "Late tool events after the end are ignored"
+  )
+})

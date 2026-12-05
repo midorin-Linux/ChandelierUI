@@ -1,6 +1,6 @@
 [package]
 name = "chandelier-ui"
-version = "0.2.0"
+version = "0.3.0"
 description = "Local LLM chat and inference analytics"
 authors = ["midorin-Linux <moriya@suwako.me>"]
 license = "Apache-2.0"
@@ -35,7 +35,7 @@ hyper-util = { version = "0.1", features = ["tokio"] }
 keyring = "4.2"
 # Keep the minor version in step with `@tauri-apps/api` in package.json: `tauri build`
 # refuses mismatched versions. Raise both together.
-tauri = { version = "~2.12", features = [] }
+tauri = { version = "~2.13", features = [] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 specta = { version = "=2.0.0-rc.28", features = ["derive", "serde_json"] }
@@ -53,6 +53,11 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 tauri-plugin-opener = "2"
 tauri-specta = "=2.0.0-rc.29"
 webpki-roots = "1"
+dom_smoothie = "0.20.0"
+htmd = "0.7.0"
+texting_robots = "0.2.2"
+jiff = "1"
+url = "2"
 
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]

@@ -2,7 +2,11 @@ import { Channel, isTauri } from "@tauri-apps/api/core"
 import { commands, type ExportFormat, type Value } from "@/src/bindings"
 import { createMemoryStorage } from "@/src/lib/memoryStorage"
 import { createSettingsWriter } from "@/src/lib/settingsWriter"
-import type { CompletionDelta, ProviderChatRequest } from "@/src/types/chat"
+import type {
+  AgentEvent,
+  ApprovalDecision,
+  ProviderChatRequest,
+} from "@/src/types/chat"
 import type { CompletionAttempt } from "@/src/types/analysis"
 import type { Storage } from "@/src/types/session"
 import type { ErrorKind, IpcError } from "@/src/types/error"
@@ -81,16 +85,30 @@ export const storage: Storage = desktop ? tauriStorage : createMemoryStorage()
 /** The only writer of settings; see `createSettingsWriter`. */
 export const settingsWriter = createSettingsWriter(storage)
 
-/** Streams deltas to `onDelta`; resolves with the final message, or an error, and metrics. */
-export async function chatCompletion(
+/**
+ * Streams a reply. The backend also runs the tools the model asks
+ * for (when tools are enabled) and calls it again with their results.
+ * `sessionId` scopes "allow for this session" and the stored trace.
+ */
+export async function agentChat(
+  sessionId: string,
   payload: ProviderChatRequest,
-  onDelta: (delta: CompletionDelta) => void
+  onEvent: (event: AgentEvent) => void
 ) {
   requireDesktop("Sending messages")
-  await settingsWriter.flush() // the backend resolves the preset from stored settings
+  await settingsWriter.flush() // the backend reads presets and tool settings
   return call(
-    commands.chatCompletion(payload, new Channel<CompletionDelta>(onDelta))
+    commands.agentChat(sessionId, payload, new Channel<AgentEvent>(onEvent))
   )
+}
+
+/** Answers an `approvalRequest` event; rejects when it is no longer pending. */
+export async function respondApproval(
+  requestId: string,
+  decision: ApprovalDecision
+) {
+  requireDesktop("Approving tools")
+  await call(commands.respondApproval(requestId, decision))
 }
 
 /** No-op in the browser preview, where nothing can be in flight. */

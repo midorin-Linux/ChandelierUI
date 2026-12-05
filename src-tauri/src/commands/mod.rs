@@ -1,3 +1,5 @@
+pub mod agent;
+pub mod approval;
 mod client;
 pub mod export;
 pub mod licenses;
@@ -10,6 +12,7 @@ mod sse;
 mod stream;
 #[cfg(test)]
 mod tests;
+pub mod tools;
 mod types;
 
 use std::time::Duration;
@@ -23,7 +26,7 @@ use types::{ChatPayload, CompletionDelta, Model, Provider};
 
 use crate::{
     error::{Error, ErrorKind},
-    storage::Db,
+    storage::{Db, now_ms, runs::StepKind},
 };
 
 struct CancelGuard<'a>(&'a HttpClient, u64);
@@ -53,7 +56,7 @@ pub async fn chat_completion(
     };
     let provider = payload.provider.id.clone();
     let model = payload.request.model.clone();
-    let completion = complete_cancellable(client.inner(), payload, cancel, |delta| {
+    let completion = complete_cancellable(client.inner(), &payload, cancel, |delta| {
         on_event.send(delta).map_err(|_| Error::Channel)
     })
     .await;
@@ -94,6 +97,122 @@ async fn response_timeout(pool: &SqlitePool) -> Result<Option<Duration>, Error> 
         .and_then(serde_json::Value::as_u64)
         .filter(|secs| (1 ..= 3600).contains(secs))
         .map(Duration::from_secs))
+}
+
+/// Like `chat_completion`, but runs the tool calls the model asks for and calls it
+/// again with their results; see `agent::run_agent`.
+#[tauri::command]
+#[specta::specta]
+pub async fn agent_chat(
+    client: State<'_, HttpClient>,
+    db: State<'_, Db>,
+    approvals: State<'_, approval::Approvals>,
+    tools: State<'_, tools::Tools>,
+    session_id: String,
+    mut payload: ChatPayload,
+    on_event: Channel<agent::AgentEvent>,
+) -> Result<agent::AgentRun, Error> {
+    providers::resolve(&db.0, &mut payload.provider, secrets::load).await?;
+    payload.timeout = response_timeout(&db.0).await?;
+    payload.tools = tools::definitions(&crate::storage::get_settings(&db.0).await?);
+    let (id, rx) = client.register_cancel();
+    let _guard = CancelGuard(client.inner(), id);
+    let (cancel_tx, cancel) = tokio::sync::watch::channel(false);
+    tokio::spawn(async move {
+        if rx.await.is_ok() {
+            let _ = cancel_tx.send(true);
+        }
+    });
+    let (pool, approvals, tools, session) =
+        (&db.0, approvals.inner(), tools.inner(), session_id.as_str());
+    let trace = std::sync::Mutex::new(Vec::new());
+    let trace_ref = &trace;
+    let started_at = now_ms();
+    let run = agent::run_agent(
+        client.inner(),
+        payload,
+        cancel.clone(),
+        &trace,
+        |event| on_event.send(event).map_err(|_| Error::Channel),
+        |call| {
+            let events = on_event.clone();
+            async move {
+                if !tools::is_known(&call.name) {
+                    return Err(format!("Unknown tool: {}", call.name));
+                }
+                let policy = approval::policy(pool, &call.name)
+                    .await
+                    .map_err(|error| error.to_string())?;
+                // Recorded even if a cancel drops this future while waiting.
+                let mut waiting = None;
+                let ask = |request_id| {
+                    waiting = Some(agent::StepGuard::start(
+                        trace_ref,
+                        StepKind::Approval,
+                        serde_json::json!({"tool": call.name, "call_id": call.id}),
+                    ));
+                    events
+                        .send(agent::AgentEvent::ApprovalRequest {
+                            request_id,
+                            call: call.clone(),
+                        })
+                        .map_err(|_| Error::Channel)
+                };
+                let approved = approvals.check(policy, session, &call.name, ask).await;
+                if let Some(waiting) = waiting {
+                    waiting.finish(serde_json::json!({"approved": approved}));
+                }
+                if !approved {
+                    // The user's reason, if any, is not passed on to the model.
+                    return Err(match policy {
+                        approval::Policy::Deny => "This tool is disabled in the user's settings.",
+                        _ => "The user denied this tool call.",
+                    }
+                    .into());
+                }
+                let step = agent::StepGuard::start(
+                    trace_ref,
+                    StepKind::ToolCall,
+                    serde_json::json!({
+                        "tool": call.name,
+                        "call_id": call.id,
+                        "arguments": call.arguments,
+                    }),
+                );
+                let output = tools::execute(tools, pool, &call).await;
+                step.finish(serde_json::json!({"is_error": output.is_err()}));
+                output
+            }
+        },
+    )
+    .await;
+    // A closed event channel means nobody is left to see the reply: count it as cancelled.
+    let status = if *cancel.borrow() || run.interrupted {
+        "cancelled"
+    } else if run.step_limit_reached {
+        "step_limit"
+    } else if run
+        .completions
+        .last()
+        .is_some_and(|last| last.error.is_some())
+    {
+        "failed"
+    } else {
+        "completed"
+    };
+    let steps = trace.into_inner().expect("trace lock");
+    // The trace is best effort: failing to save it does not fail the reply.
+    if let Err(error) =
+        crate::storage::runs::save(pool, session, started_at, now_ms(), status, steps).await
+    {
+        tracing::warn!(%error, "could not save the agent trace");
+    }
+    tracing::info!(
+        status,
+        model_calls = run.completions.len(),
+        "agent run finished"
+    );
+    Ok(run)
 }
 
 #[tauri::command]

@@ -1,9 +1,13 @@
 import type { ChatPayload_Deserialize, ReasoningEffort } from "../bindings"
 
 export type {
+  AgentEvent,
+  AgentRun_Serialize as AgentRun,
   CompletionDelta,
+  Decision as ApprovalDecision,
   Message_Serialize as ChatMessage,
   Model_Serialize as ApiModel,
+  ToolCall,
 } from "../bindings"
 
 export type Effort = ReasoningEffort

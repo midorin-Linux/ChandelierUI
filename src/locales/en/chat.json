@@ -52,7 +52,9 @@
     "providerSettings": "Provider settings",
     "noResponse": "No response yet.",
     "noResponseNeedsModel": "No response yet. Open Provider settings and select a model.",
-    "cannotSend": "Cannot send: {{status}} Open Provider settings, confirm the URL with Enter or Refresh, and select a model."
+    "cannotSend": "Cannot send: {{status}} Open Provider settings, confirm the URL with Enter or Refresh, and select a model.",
+    "awaitingApproval": "Waiting for your approval…",
+    "runningTool": "Running a tool…"
   },
   "conversation": {
     "label": "Conversation",
@@ -80,5 +82,26 @@
     "placeholder": "[image]",
     "placeholderWithAlt": "[image: {{alt}}]",
     "loadFrom": "{{label}} · Load from {{host}}"
+  },
+  "tools": {
+    "stepLimit": "The model kept calling tools and was stopped after 16 model calls.",
+    "interrupted": "The reply stopped before the model answered.",
+    "name": {
+      "get_current_time": "Current time",
+      "web_fetch": "Read web page",
+      "web_search": "Web search"
+    },
+    "running": "running",
+    "failed": "failed",
+    "cutShort": "not finished",
+    "arguments": "Arguments",
+    "result": "Result",
+    "noResult": "No result.",
+    "approvalTitle": "Allow {{tool}}?",
+    "approvalUrlHint": "Check the whole URL: a page the model read can make it send parts of this chat to another site.",
+    "allowOnce": "Allow once",
+    "allowSession": "Allow in this chat",
+    "deny": "Deny",
+    "earlierText": "Before the tool call"
   }
 }

@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
-pub(crate) use crate::types::{Message, ReasoningEffort, Role};
+pub(crate) use crate::types::{Message, ReasoningEffort, Role, ToolCall};
 
 #[derive(Debug, Serialize, PartialEq, Type)]
 pub struct CompletionDelta {
@@ -63,6 +63,10 @@ pub struct ChatPayload {
     /// (see `response_timeout`). `None` uses the client default.
     #[serde(skip)]
     pub(super) timeout: Option<std::time::Duration>,
+    /// Tool definitions offered to the model (`tools` on the wire), filled by the
+    /// backend; never accepted over IPC.
+    #[serde(skip)]
+    pub(super) tools: Vec<serde_json::Value>,
 }
 
 #[derive(Serialize)]
@@ -73,6 +77,8 @@ pub(super) struct WireRequest<'a> {
     pub(super) reasoning_effort: &'a str,
     pub(super) stream: bool,
     pub(super) stream_options: StreamOptions,
+    #[serde(skip_serializing_if = "<[_]>::is_empty")]
+    pub(super) tools: &'a [serde_json::Value],
 }
 
 fn serialize_wire_messages<S: serde::Serializer>(
@@ -83,10 +89,40 @@ fn serialize_wire_messages<S: serde::Serializer>(
     struct WireMessage<'a> {
         role: &'a Role,
         content: &'a str,
+        #[serde(skip_serializing_if = "Vec::is_empty")]
+        tool_calls: Vec<WireToolCall<'a>>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        tool_call_id: Option<&'a str>,
     }
-    serializer.collect_seq(messages.iter().map(|message| WireMessage {
-        role: &message.role,
-        content: &message.content,
+    #[derive(Serialize)]
+    struct WireToolCall<'a> {
+        id: &'a str,
+        r#type: &'static str,
+        function: WireFunction<'a>,
+    }
+    #[derive(Serialize)]
+    struct WireFunction<'a> {
+        name: &'a str,
+        arguments: &'a str,
+    }
+    serializer.collect_seq(messages.iter().map(|message| {
+        WireMessage {
+            role: &message.role,
+            content: &message.content,
+            tool_calls: message
+                .tool_calls
+                .iter()
+                .map(|call| WireToolCall {
+                    id: &call.id,
+                    r#type: "function",
+                    function: WireFunction {
+                        name: &call.name,
+                        arguments: &call.arguments,
+                    },
+                })
+                .collect(),
+            tool_call_id: message.tool_call_id.as_deref(),
+        }
     }))
 }
 

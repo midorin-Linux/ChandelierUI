@@ -37,6 +37,7 @@ import {
 } from "@/src/components/ui/empty"
 import { Textarea } from "@/src/components/ui/textarea"
 import { MarkdownRenderer } from "@/src/components/MarkdownRenderer"
+import { ToolSteps } from "@/src/components/ToolSteps"
 import {
   Trace,
   TraceCollapsible,
@@ -342,6 +343,13 @@ function ListFooter({ context }: { context?: ListContext }) {
   const error = useError()
   const { canSend } = useChatContext()
   const { message: partialMessage, isPending } = useActiveStream()
+  const awaitingApproval = useChatStore(
+    (s) => Object.keys(s.approvals).length > 0
+  )
+  // The last step is a call still waiting for its result.
+  const steps = partialMessage?.tool_steps ?? []
+  const lastStep = steps[steps.length - 1]
+  const runningTool = lastStep?.role === "assistant" && !partialMessage?.content
   const canRetry = canSend && awaitsReply(messages, busy)
   const cause = useErrorCause()
   const hint = errorHint(cause?.kind ?? null, cause?.status ?? null)
@@ -364,7 +372,15 @@ function ListFooter({ context }: { context?: ListContext }) {
     >
       {isPending && (
         <p role="status" className="text-sm text-muted-foreground">
-          {t(partialMessage ? "status.receiving" : "status.waiting")}
+          {t(
+            awaitingApproval
+              ? "status.awaitingApproval"
+              : runningTool
+                ? "status.runningTool"
+                : partialMessage
+                  ? "status.receiving"
+                  : "status.waiting"
+          )}
         </p>
       )}
       {error !== null && (
@@ -689,6 +705,9 @@ function AssistantMessage({
       )}
       className="flex flex-col gap-3"
     >
+      {message.tool_steps && message.tool_steps.length > 0 && (
+        <ToolSteps steps={message.tool_steps} isPending={isPending} />
+      )}
       {message.reasoning && (
         <Trace>
           <TraceCollapsible open={open} onOpenChange={setOpen}>

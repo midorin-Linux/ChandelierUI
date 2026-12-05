@@ -4,7 +4,7 @@ use serde::Deserialize;
 
 use super::{
     metrics::{ChunkIntervals, CompletionMetrics, MeasuredCompletion},
-    types::{CompletionDelta, Message, Role},
+    types::{CompletionDelta, Message, Role, ToolCall},
 };
 use crate::error::{Error, ErrorKind};
 
@@ -79,7 +79,35 @@ struct Delta<'a> {
     reasoning: Option<StreamText<'a>>,
     #[serde(borrow)]
     refusal: Option<StreamText<'a>>,
-    tool_calls: Option<Vec<serde::de::IgnoredAny>>,
+    #[serde(borrow)]
+    tool_calls: Option<Vec<ToolCallDelta<'a>>>,
+}
+
+/// One fragment of a streamed tool call. Servers differ: llama.cpp and vLLM send
+/// `index` with `id` and `name` on the first fragment only, some omit `index`,
+/// some send the whole call at once, and some send `arguments` as an object.
+#[derive(Deserialize)]
+struct ToolCallDelta<'a> {
+    index: Option<u64>,
+    #[serde(borrow)]
+    id: Option<StreamText<'a>>,
+    #[serde(borrow)]
+    function: Option<FunctionDelta<'a>>,
+}
+
+#[derive(Deserialize)]
+struct FunctionDelta<'a> {
+    #[serde(borrow)]
+    name: Option<StreamText<'a>>,
+    arguments: Option<serde_json::Value>,
+}
+
+#[derive(Default)]
+pub(super) struct PendingToolCall {
+    index: Option<u64>,
+    id: String,
+    name: String,
+    arguments: String,
 }
 
 #[derive(Deserialize)]
@@ -113,7 +141,10 @@ pub(super) struct CompletionStream {
     pub(super) reasoning: String,
     pub(super) metrics: CompletionMetrics,
     pub(super) intervals: ChunkIntervals,
-    pub(super) tool_calls: bool,
+    pub(super) tool_calls: Vec<PendingToolCall>,
+    /// Tools were offered, so a reply of tool calls alone is complete. Without
+    /// tools it stays an error: some servers emit calls anyway.
+    pub(super) tools_offered: bool,
     /// The provider's text or the underlying cause of a failure, for `error_detail`.
     pub(super) cause: String,
 }
@@ -213,12 +244,11 @@ impl CompletionStream {
                 self.metrics.server_decode_ms = Some(value);
             }
         }
-        if let Some(choice) = choice {
-            self.tool_calls |= choice
-                .delta
-                .tool_calls
-                .as_ref()
-                .is_some_and(|calls| !calls.is_empty());
+        if let Some(mut choice) = choice {
+            for delta in choice.delta.tool_calls.take().unwrap_or_default() {
+                self.metrics.ttft_ms.get_or_insert(elapsed_ms);
+                self.add_tool_delta(delta);
+            }
             if choice.index != 0 {
                 return Err(Error::InvalidResponse(
                     "Chat provider returned an unexpected choice index.",
@@ -301,13 +331,62 @@ impl CompletionStream {
         Ok(false)
     }
 
+    fn add_tool_delta(&mut self, delta: ToolCallDelta<'_>) {
+        let id = delta.id.as_deref().filter(|id| !id.is_empty());
+        let position = match delta.index {
+            Some(index) => self
+                .tool_calls
+                .iter()
+                .position(|call| call.index == Some(index)),
+            // Without an index, a new id starts a call; anything else continues the last.
+            None => match (id, self.tool_calls.last()) {
+                (_, None) => None,
+                (Some(id), Some(last)) if !last.id.is_empty() && last.id != id => None,
+                _ => Some(self.tool_calls.len() - 1),
+            },
+        };
+        let call = match position {
+            Some(position) => &mut self.tool_calls[position],
+            None => {
+                self.tool_calls.push(PendingToolCall {
+                    index: delta.index,
+                    ..Default::default()
+                });
+                self.tool_calls.last_mut().expect("just pushed")
+            }
+        };
+        if let Some(id) = id
+            && call.id.is_empty()
+        {
+            call.id = id.into();
+        }
+        let Some(function) = delta.function else {
+            return;
+        };
+        if let Some(name) = function.name.as_deref().filter(|name| !name.is_empty())
+            && call.name.is_empty()
+        {
+            call.name = name.into();
+        }
+        match function.arguments {
+            None | Some(serde_json::Value::Null) => {}
+            Some(serde_json::Value::String(text)) => call.arguments.push_str(&text),
+            Some(object) => call.arguments = object.to_string(),
+        }
+    }
+
     pub(super) fn validate(&self) -> Result<(), Error> {
         if self.metrics.finish_reason.is_none() {
             return Err(Error::InvalidResponse(
                 "Chat provider returned a truncated completion (missing finish_reason).",
             ));
         }
-        if self.text.trim().is_empty() {
+        if self.tool_calls.iter().any(|call| call.name.is_empty()) {
+            return Err(Error::InvalidResponse(
+                "Chat provider returned a tool call without a name.",
+            ));
+        }
+        if self.text.trim().is_empty() && (self.tool_calls.is_empty() || !self.tools_offered) {
             return Err(Error::InvalidResponse(
                 "Chat provider returned no assistant text (empty or tool-only response).",
             ));
@@ -348,10 +427,32 @@ impl CompletionStream {
             .filter(|detail| !detail.is_empty());
         MeasuredCompletion {
             error_detail,
-            message: (!self.text.is_empty() || !self.reasoning.is_empty()).then_some(Message {
+            message: (!self.text.is_empty()
+                || !self.reasoning.is_empty()
+                || !self.tool_calls.is_empty())
+            .then(|| Message {
                 role: Role::Assistant,
                 content: self.text,
                 reasoning: self.reasoning,
+                tool_calls: self
+                    .tool_calls
+                    .into_iter()
+                    .map(|call| ToolCall {
+                        // Unique across the whole history: servers match results by id.
+                        id: if call.id.is_empty() {
+                            format!("call_{}", uuid::Uuid::now_v7().simple())
+                        } else {
+                            call.id
+                        },
+                        name: call.name,
+                        arguments: if call.arguments.trim().is_empty() {
+                            "{}".into()
+                        } else {
+                            call.arguments
+                        },
+                    })
+                    .collect(),
+                tool_call_id: None,
             }),
             error_kind: error.as_ref().map(Error::kind),
             error: error.map(|error| error.to_string()),
@@ -371,7 +472,7 @@ impl CompletionStream {
                     metrics.finish_reason.as_deref().unwrap_or("none"),
                     self.text.chars().count(),
                     self.reasoning.chars().count(),
-                    if self.tool_calls { "yes" } else { "no" },
+                    self.tool_calls.len(),
                     count(metrics.input_tokens),
                     count(metrics.output_tokens),
                     count(metrics.reasoning_tokens),
