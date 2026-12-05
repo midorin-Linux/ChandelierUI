@@ -23,8 +23,11 @@ use crate::commands::agent::ToolOutput;
 const MAX_REDIRECTS: usize = 5;
 const MAX_PAGE_BYTES: usize = 2 * 1024 * 1024;
 const MAX_ROBOTS_BYTES: usize = 512 * 1024;
-/// Characters of Markdown handed to the model.
-const MAX_OUTPUT_CHARS: usize = 40_000;
+/// Characters of Markdown handed to the model, unless `tools.fetch_max_chars` says
+/// otherwise. Small enough for the context of a local model.
+pub(super) const DEFAULT_OUTPUT_CHARS: usize = 12_000;
+/// Bounds for `tools.fetch_max_chars`.
+pub(super) const OUTPUT_CHARS_RANGE: std::ops::RangeInclusive<usize> = 1_000 ..= 200_000;
 /// The product token robots.txt rules are matched against.
 const ROBOTS_AGENT: &str = "ChandelierUI";
 /// How long a robots.txt answer is reused; RFC 9309 asks for at most 24 hours.
@@ -235,7 +238,7 @@ impl Fetcher {
         robot.allowed(url.as_str())
     }
 
-    pub(super) async fn page(&self, url: &str) -> ToolOutput {
+    pub(super) async fn page(&self, url: &str, max_chars: usize) -> ToolOutput {
         let fetched = self.get(url, MAX_PAGE_BYTES, true).await?;
         let text = String::from_utf8_lossy(&fetched.body).into_owned();
         let mime = fetched.content_type.split(';').next().unwrap_or("").trim();
@@ -251,7 +254,7 @@ impl Fetcher {
             mime => return Err(format!("Unsupported content type: {mime}")),
         };
         let header = format!("URL: {}\n\n", fetched.url);
-        if let Some((end, _)) = output.char_indices().nth(MAX_OUTPUT_CHARS) {
+        if let Some((end, _)) = output.char_indices().nth(max_chars) {
             output.truncate(end);
             output.push_str("\n\n[truncated]");
         } else if fetched.truncated {

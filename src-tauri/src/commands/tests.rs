@@ -1680,6 +1680,22 @@ async fn web_fetch_refuses_private_hosts_before_connecting() {
 }
 
 #[test]
+fn web_fetch_output_cap_defaults_and_clamps() {
+    use super::tools::fetch_max_chars;
+    let with = |value: serde_json::Value| {
+        fetch_max_chars(&std::collections::HashMap::from([(
+            "tools.fetch_max_chars".to_owned(),
+            value,
+        )]))
+    };
+    assert_eq!(fetch_max_chars(&Default::default()), 12_000);
+    assert_eq!(with(serde_json::json!(30_000)), 30_000);
+    assert_eq!(with(serde_json::json!(10)), 1_000);
+    assert_eq!(with(serde_json::json!(u64::MAX)), 200_000);
+    assert_eq!(with(serde_json::json!("big")), 12_000);
+}
+
+#[test]
 fn converts_the_main_content_of_html_to_markdown() {
     let html = "<html><head><title>T</title></head><body><nav>menu</nav><article><h1>Heading</h1><p>Some <b>bold</b> text that is long enough to count as the main content of this page, with more words to make sure the readability scorer picks it up as the article.</p></article></body></html>";
     let markdown = super::tools::readable(html, "https://example.com/").unwrap();

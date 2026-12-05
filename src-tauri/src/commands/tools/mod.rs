@@ -99,13 +99,20 @@ pub(super) async fn execute(tools: &Tools, pool: &SqlitePool, call: &ToolCall) -
             .filter(|value| !value.trim().is_empty())
             .ok_or_else(|| format!("Missing argument: {name}"))
     };
+    let settings = || async {
+        crate::storage::get_settings(pool)
+            .await
+            .map_err(|error| error.to_string())
+    };
     match call.name.as_str() {
         "get_current_time" => Ok(current_time()),
-        "web_fetch" => tools.fetch.page(&required(args.url, "url")?).await,
+        "web_fetch" => {
+            let url = required(args.url, "url")?;
+            let max_chars = fetch_max_chars(&settings().await?);
+            tools.fetch.page(&url, max_chars).await
+        }
         "web_search" => {
-            let settings = crate::storage::get_settings(pool)
-                .await
-                .map_err(|error| error.to_string())?;
+            let settings = settings().await?;
             let provider = search::provider(&settings)?;
             tools
                 .search
@@ -114,6 +121,21 @@ pub(super) async fn execute(tools: &Tools, pool: &SqlitePool, call: &ToolCall) -
         }
         name => Err(format!("Unknown tool: {name}")),
     }
+}
+
+const FETCH_MAX_CHARS: &str = "tools.fetch_max_chars";
+
+/// The `web_fetch` output cap: the setting, clamped, or the default when unset or unreadable.
+pub(super) fn fetch_max_chars(settings: &HashMap<String, Value>) -> usize {
+    settings
+        .get(FETCH_MAX_CHARS)
+        .and_then(Value::as_u64)
+        .map_or(fetch::DEFAULT_OUTPUT_CHARS, |chars| {
+            usize::try_from(chars).unwrap_or(usize::MAX).clamp(
+                *fetch::OUTPUT_CHARS_RANGE.start(),
+                *fetch::OUTPUT_CHARS_RANGE.end(),
+            )
+        })
 }
 
 fn current_time() -> String {
