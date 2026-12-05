@@ -53,8 +53,15 @@ fn string_parameter(name: &str, description: &str) -> Value {
     })
 }
 
-/// The tools offered to the model; `web_search` only once a provider is set up.
+const ENABLED: &str = "tools.enabled";
+
+/// The tools offered to the model: none unless `tools.enabled` is true, since
+/// some servers reject requests that carry tools; `web_search` only once a
+/// provider is set up.
 pub(super) fn definitions(settings: &HashMap<String, Value>) -> Vec<Value> {
+    if settings.get(ENABLED).and_then(Value::as_bool) != Some(true) {
+        return Vec::new();
+    }
     let mut tools = vec![
         function(
             "get_current_time",

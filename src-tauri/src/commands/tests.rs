@@ -1351,9 +1351,13 @@ fn sends_tools_and_tool_messages_in_openai_shape() {
     assert_eq!(wire["tools"][0]["function"]["name"], "get_time");
 }
 
+fn tools_enabled() -> std::collections::HashMap<String, serde_json::Value> {
+    std::collections::HashMap::from([("tools.enabled".to_owned(), serde_json::json!(true))])
+}
+
 fn agent_payload(base: String) -> ChatPayload {
     let mut chat = payload(base, "off");
-    chat.tools = super::tools::definitions(&Default::default());
+    chat.tools = super::tools::definitions(&tools_enabled());
     chat
 }
 
@@ -1727,15 +1731,17 @@ async fn tools_reject_bad_arguments_and_unset_search() {
             .contains("not set up")
     );
     assert!(run("get_current_time", "{}").await.unwrap().contains("utc"));
-    let names: Vec<_> = super::tools::definitions(&Default::default())
+    assert!(super::tools::definitions(&Default::default()).is_empty());
+    let names: Vec<_> = super::tools::definitions(&tools_enabled())
         .iter()
         .map(|tool| tool["function"]["name"].as_str().unwrap().to_owned())
         .collect();
     assert_eq!(names, ["get_current_time", "web_fetch"]);
-    let denied = std::collections::HashMap::from([(
+    let mut denied = tools_enabled();
+    denied.insert(
         "tools.approval".to_owned(),
         serde_json::json!({"web_fetch": "deny"}),
-    )]);
+    );
     let offered = super::tools::definitions(&denied);
     assert_eq!(offered.len(), 1);
     assert_eq!(offered[0]["function"]["name"], "get_current_time");
@@ -1773,7 +1779,7 @@ async fn live_tool_calls() {
         "request": {"model": model, "messages": [{"role": "user", "content": "What time is it now? Use the tool."}], "reasoning_effort": "off"}
     }))
     .unwrap();
-    chat.tools = super::tools::definitions(&Default::default());
+    chat.tools = super::tools::definitions(&tools_enabled());
     let tools = super::tools::Tools::new().unwrap();
     let pool = crate::storage::tests::memory_pool().await;
     let (_cancel_tx, cancel) = tokio::sync::watch::channel(false);

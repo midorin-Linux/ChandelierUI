@@ -69,6 +69,7 @@ fn node(id: &str, parent: Option<&str>, role: NodeRole, text: &str) -> MessageNo
         content: text.into(),
         reasoning: String::new(),
         reasoning_ms: None,
+        tool_steps: Vec::new(),
         created_at: 1,
     }
 }
@@ -191,6 +192,37 @@ async fn tree_roundtrips_with_null_heads_and_reasoning() {
         .await
         .unwrap();
     assert_eq!(version, 2);
+}
+
+#[tokio::test]
+async fn tool_steps_roundtrip_and_are_omitted_when_empty() {
+    use crate::types::{Message, Role, ToolCall};
+    let pool = memory_pool().await;
+    let mut tree = data("hi");
+    let mut reply = node("a1", Some("u1"), NodeRole::Assistant, "noon");
+    reply.tool_steps = vec![
+        Message {
+            role: Role::Assistant,
+            tool_calls: vec![ToolCall {
+                id: "c".into(),
+                name: "get_current_time".into(),
+                arguments: "{}".into(),
+            }],
+            ..Default::default()
+        },
+        Message {
+            role: Role::Tool,
+            content: "12:00".into(),
+            tool_call_id: Some("c".into()),
+            ..Default::default()
+        },
+    ];
+    tree.messages.push(reply);
+    tree.branches.insert("main".into(), Some("a1".into()));
+    let id = sessions::create(&pool, &tree).await.unwrap().id;
+    assert_eq!(sessions::load(&pool, &id).await.unwrap().data, tree);
+    let plain = serde_json::to_value(data("hi")).unwrap();
+    assert!(plain["messages"][0].get("tool_steps").is_none());
 }
 
 #[tokio::test]

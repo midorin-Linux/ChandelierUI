@@ -28,6 +28,11 @@ pub struct MessageNode {
     /// How long the model was thinking, from its first reasoning to its first content.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reasoning_ms: Option<u32>,
+    /// On an assistant reply: the tool calls and results the agent went through
+    /// before it, in order. Sent to the model again with the history. Absent in
+    /// sessions saved before tools existed, so no schema bump.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tool_steps: Vec<crate::types::Message>,
     pub created_at: i64,
 }
 

@@ -240,6 +240,12 @@ export type MessageNode_Deserialize = {
 	reasoning?: string,
 	/**  How long the model was thinking, from its first reasoning to its first content. */
 	reasoning_ms?: number | null,
+	/**
+	 *  On an assistant reply: the tool calls and results the agent went through
+	 *  before it, in order. Sent to the model again with the history. Absent in
+	 *  sessions saved before tools existed, so no schema bump.
+	 */
+	tool_steps?: Message_Deserialize[],
 	created_at: number,
 };
 
@@ -252,6 +258,12 @@ export type MessageNode_Serialize = {
 	reasoning?: string,
 	/**  How long the model was thinking, from its first reasoning to its first content. */
 	reasoning_ms?: number,
+	/**
+	 *  On an assistant reply: the tool calls and results the agent went through
+	 *  before it, in order. Sent to the model again with the history. Absent in
+	 *  sessions saved before tools existed, so no schema bump.
+	 */
+	tool_steps?: Message_Serialize[],
 	created_at: number,
 };
 
