@@ -1639,6 +1639,8 @@ fn only_public_addresses_are_fetchable() {
         "fe80::1",
         "64:ff9b::a00:1",
         "2002:a00:1::",
+        "192.88.99.1",
+        "2001:0:4136:e378:8000:63bf:3fff:fdd2",
     ] {
         assert!(!is_public(private.parse().unwrap()), "{private}");
     }
@@ -1647,6 +1649,7 @@ fn only_public_addresses_are_fetchable() {
         "8.8.8.8",
         "2606:4700:4700::1111",
         "::ffff:1.1.1.1",
+        "2001:4860:4860::8888",
     ] {
         assert!(is_public(public.parse().unwrap()), "{public}");
     }

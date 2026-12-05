@@ -48,6 +48,7 @@ fn public_v4(ip: Ipv4Addr) -> bool {
         || a == 0
         || (a == 100 && b & 0xc0 == 64) // 100.64.0.0/10, carrier-grade NAT
         || (a == 192 && b == 0 && c == 0) // 192.0.0.0/24, protocol assignments
+        || (a == 192 && b == 88 && c == 99) // 192.88.99.0/24, 6to4 relay anycast
         || (a == 198 && b & 0xfe == 18) // 198.18.0.0/15, benchmarking
         || a >= 240)
 }
@@ -68,6 +69,7 @@ pub(crate) fn is_public(ip: IpAddr) -> bool {
                 || s[0] & 0xffc0 == 0xfec0 // fec0::/10, old site-local
                 || (s[0] == 0x2001 && s[1] == 0x0db8) // documentation
                 || (s[0] == 0x0064 && s[1] == 0xff9b) // NAT64, embeds IPv4
+                || (s[0] == 0x2001 && s[1] == 0) // Teredo, embeds IPv4
                 || s[0] == 0x2002) // 6to4, embeds IPv4
         }
     }
