@@ -1488,6 +1488,27 @@ async fn agent_cancel_stops_a_running_tool() {
 }
 
 #[tokio::test]
+async fn agent_marks_a_run_whose_event_channel_closed_as_interrupted() {
+    use super::agent::{AgentEvent, run_agent};
+    let (base, _server) = sequential_server(vec![tool_call_body("a", "t", "{}")]).await;
+    let (_cancel_tx, cancel) = tokio::sync::watch::channel(false);
+    let run = run_agent(
+        &http_client().unwrap(),
+        agent_payload(base),
+        cancel,
+        &Default::default(),
+        |event| match event {
+            AgentEvent::ToolCall(_) => Err(Error::Channel),
+            _ => Ok(()),
+        },
+        |_| async { Ok(String::new()) },
+    )
+    .await;
+    assert!(run.interrupted);
+    assert!(!run.step_limit_reached);
+}
+
+#[tokio::test]
 async fn approval_policies_and_session_allows() {
     use super::approval::{Approvals, Decision, Policy};
     let approvals = std::sync::Arc::new(Approvals::default());

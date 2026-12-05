@@ -186,7 +186,8 @@ pub async fn agent_chat(
         },
     )
     .await;
-    let status = if *cancel.borrow() {
+    // A closed event channel means nobody is left to see the reply: count it as cancelled.
+    let status = if *cancel.borrow() || run.interrupted {
         "cancelled"
     } else if run.step_limit_reached {
         "step_limit"

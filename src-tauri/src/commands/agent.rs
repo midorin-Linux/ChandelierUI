@@ -13,7 +13,7 @@ use super::{
     types::{ChatPayload, CompletionDelta, Message, Role, ToolCall},
 };
 use crate::{
-    error::Error,
+    error::{Error, ErrorKind},
     storage::{
         now_ms,
         runs::{Step, StepKind},
@@ -49,6 +49,9 @@ pub struct AgentRun {
     pub(super) completions: Vec<MeasuredCompletion>,
     /// The run stopped after `MAX_MODEL_CALLS` with tool calls still pending.
     pub(super) step_limit_reached: bool,
+    /// The event channel closed (the window went away), so the run stopped early.
+    #[serde(skip)]
+    pub(super) interrupted: bool,
 }
 
 /// What a tool call produced: text for the model, or an error to show it.
@@ -125,6 +128,7 @@ pub(super) async fn run_agent<F: Future<Output = ToolOutput>>(
         messages: Vec::new(),
         completions: Vec::new(),
         step_limit_reached: false,
+        interrupted: false,
     };
     for _ in 0 .. MAX_MODEL_CALLS {
         let started_at = now_ms();
@@ -147,6 +151,7 @@ pub(super) async fn run_agent<F: Future<Output = ToolOutput>>(
             .is_none()
             .then(|| completion.message.clone())
             .flatten();
+        run.interrupted = completion.error_kind == Some(ErrorKind::Channel);
         run.completions.push(completion);
         let Some(reply) = reply else {
             return run;
@@ -159,6 +164,7 @@ pub(super) async fn run_agent<F: Future<Output = ToolOutput>>(
         }
         for call in calls {
             if on_event(AgentEvent::ToolCall(call.clone())).is_err() {
+                run.interrupted = true;
                 return run;
             }
             let output = tokio::select! {
@@ -179,6 +185,7 @@ pub(super) async fn run_agent<F: Future<Output = ToolOutput>>(
             })
             .is_err()
             {
+                run.interrupted = true;
                 return run;
             }
             let result = Message {
