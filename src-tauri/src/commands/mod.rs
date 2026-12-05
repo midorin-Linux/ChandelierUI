@@ -26,10 +26,7 @@ use types::{ChatPayload, CompletionDelta, Model, Provider};
 
 use crate::{
     error::{Error, ErrorKind},
-    storage::{
-        Db, now_ms,
-        runs::{Step, StepKind},
-    },
+    storage::{Db, now_ms, runs::StepKind},
 };
 
 struct CancelGuard<'a>(&'a HttpClient, u64);
@@ -129,14 +126,7 @@ pub async fn agent_chat(
     let (pool, approvals, tools, session) =
         (&db.0, approvals.inner(), tools.inner(), session_id.as_str());
     let trace = std::sync::Mutex::new(Vec::new());
-    let record = |kind, started_at, data| {
-        trace.lock().expect("trace lock").push(Step {
-            kind,
-            started_at,
-            ended_at: now_ms(),
-            data,
-        })
-    };
+    let trace_ref = &trace;
     let started_at = now_ms();
     let run = agent::run_agent(
         client.inner(),
@@ -153,9 +143,14 @@ pub async fn agent_chat(
                 let policy = approval::policy(pool, &call.name)
                     .await
                     .map_err(|error| error.to_string())?;
-                let mut asked_at = None;
+                // Recorded even if a cancel drops this future while waiting.
+                let mut waiting = None;
                 let ask = |request_id| {
-                    asked_at = Some(now_ms());
+                    waiting = Some(agent::StepGuard::start(
+                        trace_ref,
+                        StepKind::Approval,
+                        serde_json::json!({"tool": call.name, "call_id": call.id}),
+                    ));
                     events
                         .send(agent::AgentEvent::ApprovalRequest {
                             request_id,
@@ -164,13 +159,8 @@ pub async fn agent_chat(
                         .map_err(|_| Error::Channel)
                 };
                 let approved = approvals.check(policy, session, &call.name, ask).await;
-                if let Some(asked_at) = asked_at {
-                    let data = serde_json::json!({
-                        "tool": call.name,
-                        "call_id": call.id,
-                        "approved": approved,
-                    });
-                    record(StepKind::Approval, asked_at, data);
+                if let Some(waiting) = waiting {
+                    waiting.finish(serde_json::json!({"approved": approved}));
                 }
                 if !approved {
                     // The user's reason, if any, is not passed on to the model.
@@ -180,15 +170,17 @@ pub async fn agent_chat(
                     }
                     .into());
                 }
-                let started_at = now_ms();
+                let step = agent::StepGuard::start(
+                    trace_ref,
+                    StepKind::ToolCall,
+                    serde_json::json!({
+                        "tool": call.name,
+                        "call_id": call.id,
+                        "arguments": call.arguments,
+                    }),
+                );
                 let output = tools::execute(tools, pool, &call).await;
-                let data = serde_json::json!({
-                    "tool": call.name,
-                    "call_id": call.id,
-                    "arguments": call.arguments,
-                    "is_error": output.is_err(),
-                });
-                record(StepKind::ToolCall, started_at, data);
+                step.finish(serde_json::json!({"is_error": output.is_err()}));
                 output
             }
         },

@@ -54,6 +54,55 @@ pub struct AgentRun {
 /// What a tool call produced: text for the model, or an error to show it.
 pub(super) type ToolOutput = Result<String, String>;
 
+/// A step of the trace, recorded when dropped: a step cut short by a cancel
+/// (the future holding it dropped mid-await) is kept with `"cancelled": true`.
+pub(super) struct StepGuard<'a> {
+    trace: &'a Mutex<Vec<Step>>,
+    kind: StepKind,
+    started_at: i64,
+    data: serde_json::Value,
+}
+
+impl<'a> StepGuard<'a> {
+    pub(super) fn start(
+        trace: &'a Mutex<Vec<Step>>,
+        kind: StepKind,
+        data: serde_json::Value,
+    ) -> Self {
+        let mut data = data;
+        data["cancelled"] = true.into();
+        Self {
+            trace,
+            kind,
+            started_at: now_ms(),
+            data,
+        }
+    }
+
+    /// Ends the step normally, adding `fields` to its data.
+    pub(super) fn finish(mut self, fields: serde_json::Value) {
+        self.data["cancelled"] = false.into();
+        if let (Some(data), serde_json::Value::Object(fields)) = (self.data.as_object_mut(), fields)
+        {
+            data.extend(fields);
+        }
+    }
+}
+
+impl Drop for StepGuard<'_> {
+    fn drop(&mut self) {
+        // Never panic in drop: a poisoned trace only loses this step.
+        if let Ok(mut trace) = self.trace.lock() {
+            trace.push(Step {
+                kind: self.kind,
+                started_at: self.started_at,
+                ended_at: now_ms(),
+                data: std::mem::take(&mut self.data),
+            });
+        }
+    }
+}
+
 /// Resolves once `cancel` turns true; never if its sender goes away first.
 pub(super) fn cancelled(cancel: &watch::Receiver<bool>) -> impl Future<Output = ()> + use<> {
     let mut cancel = cancel.clone();

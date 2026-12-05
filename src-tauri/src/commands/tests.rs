@@ -1549,6 +1549,31 @@ async fn cancelled_approval_wait_leaves_nothing_pending() {
 }
 
 #[tokio::test]
+async fn steps_cut_short_by_a_cancel_are_still_traced() {
+    use super::agent::StepGuard;
+    use crate::storage::runs::StepKind;
+    let trace = std::sync::Mutex::new(Vec::new());
+    let wait = async {
+        let _step = StepGuard::start(&trace, StepKind::Approval, serde_json::json!({"tool": "t"}));
+        std::future::pending::<()>().await;
+    };
+    assert!(
+        tokio::time::timeout(Duration::from_millis(20), wait)
+            .await
+            .is_err()
+    );
+    StepGuard::start(&trace, StepKind::ToolCall, serde_json::json!({"tool": "t"}))
+        .finish(serde_json::json!({"is_error": false}));
+    let steps = trace.into_inner().unwrap();
+    assert_eq!(steps.len(), 2);
+    assert_eq!(steps[0].kind, StepKind::Approval);
+    assert_eq!(steps[0].data["cancelled"], true);
+    assert_eq!(steps[0].data["tool"], "t");
+    assert_eq!(steps[1].data["cancelled"], false);
+    assert_eq!(steps[1].data["is_error"], false);
+}
+
+#[tokio::test]
 async fn unset_or_unreadable_policy_asks() {
     use super::approval::{Policy, policy};
     let pool = crate::storage::tests::memory_pool().await;
