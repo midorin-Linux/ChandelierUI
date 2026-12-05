@@ -1,6 +1,6 @@
 import { create } from "zustand"
 
-export type SettingsTab = "provider" | "defaults" | "general"
+export type SettingsTab = "provider" | "defaults" | "tools" | "general"
 
 /** The settings dialog, so any view can open it at a given tab. */
 export const useSettingsDialog = create<{ open: boolean; tab: SettingsTab }>(

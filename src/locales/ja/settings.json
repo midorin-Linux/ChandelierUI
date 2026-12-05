@@ -3,6 +3,7 @@
   "tabs": {
     "provider": "プロバイダー",
     "defaults": "チャット",
+    "tools": "ツール",
     "general": "一般"
   },
   "saveStatus": {
@@ -53,5 +54,50 @@
     "current": "現在のチャットのモデル",
     "unknownProvider": "不明なプロバイダー",
     "keepCurrent": "現在のチャットのモデルを引き継ぐ"
+  },
+  "tools": {
+    "title": "利用",
+    "description": "ツールを使うと、モデルは回答中に現在時刻・Web ページ・Web 検索を調べられます。アプリの外のものを変更することはありません。",
+    "enabled": {
+      "title": "モデルにツールを提供する",
+      "description": "ツール付きのリクエストを拒否するサーバーもあります。有効にして応答が失敗する場合はオフにしてください。",
+      "on": "オン",
+      "off": "オフ"
+    },
+    "approval": {
+      "title": "承認",
+      "description": "「毎回確認」では、チャットに呼び出し内容を表示して承認を待ちます。拒否したツールはモデルに提供されません。",
+      "about": {
+        "get_current_time": "このコンピューターの時計を読み取ります。",
+        "web_fetch": "公開 Web ページを読みます。ページにモデル向けの指示が含まれていることがあるため、許可する前に URL を確認してください。",
+        "web_search": "モデルの検索語を下の検索プロバイダーに送ります。"
+      },
+      "policy": {
+        "allow": "常に許可",
+        "ask": "毎回確認",
+        "deny": "拒否"
+      }
+    },
+    "search": {
+      "title": "Web 検索",
+      "provider": "検索プロバイダー",
+      "providerHint": "web_search はプロバイダーを設定している間だけ提供されます。",
+      "noneHint": "プロバイダーがないと、モデルは Web を検索できません。",
+      "none": "なし",
+      "searxng": "自分の SearXNG",
+      "brave": "Brave Search API",
+      "builtin": "内蔵 SearXNG（未同梱）",
+      "searxngUrl": "SearXNG の URL",
+      "searxngHint": "インスタンスで json 形式を許可しておく必要があります（settings.yml の search.formats）。",
+      "searxngInvalid": "http または https の URL を入力してください。"
+    },
+    "fetch": {
+      "title": "Web ページ",
+      "label": "ページの長さの上限",
+      "description": "取得したページのうちモデルに渡す文字数です。コンテキストの小さいモデルでは下げてください。",
+      "invalid": "{{min}} から {{max}} までの整数を入力してください。",
+      "reset": "{{chars}} 文字に戻す",
+      "unit": "文字"
+    }
   }
 }

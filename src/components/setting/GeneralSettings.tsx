@@ -59,7 +59,7 @@ import {
 } from "@/src/stores/settings"
 import type { ReactNode } from "react"
 
-function Section({
+export function Section({
   title,
   description,
   children,

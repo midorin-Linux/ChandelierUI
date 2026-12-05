@@ -1,4 +1,9 @@
-import { MessageSquareIcon, ServerIcon, SettingsIcon } from "lucide-react"
+import {
+  MessageSquareIcon,
+  ServerIcon,
+  SettingsIcon,
+  WrenchIcon,
+} from "lucide-react"
 import type { ComponentType } from "react"
 import { useTranslation } from "@/src/i18n"
 import { DialogContent, DialogTitle } from "@/src/components/ui/dialog"
@@ -9,10 +14,11 @@ import {
 } from "@/src/components/setting/GeneralSettings"
 import { ProviderSettings } from "@/src/components/setting/ProviderSettings"
 import { SaveStatus } from "@/src/components/setting/SaveStatus"
+import { ToolSettings } from "@/src/components/setting/ToolSettings"
 
 import type { SettingsTab } from "@/src/stores/settingsDialog"
 
-// In setup order: a provider first, then what new chats start with.
+// In setup order: a provider first, then what new chats start with, then tools.
 // Labels are `settings:tabs.<id>`.
 const tabs: {
   id: SettingsTab
@@ -28,6 +34,11 @@ const tabs: {
     id: "defaults",
     icon: MessageSquareIcon,
     content: ChatDefaults,
+  },
+  {
+    id: "tools",
+    icon: WrenchIcon,
+    content: ToolSettings,
   },
   {
     id: "general",

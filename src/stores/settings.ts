@@ -23,6 +23,57 @@ const SETTING_DEFAULT_PROMPT = "session.default_system_prompt"
 const SETTING_TIMEOUT = "chat.timeout_secs" // read by the backend
 const SETTING_MODEL_PRICES = "analysis.model_prices"
 const SETTING_LANGUAGE = "ui.language"
+// The tool settings are read by the backend; see `commands::tools` and `approval`.
+const SETTING_TOOLS_ENABLED = "tools.enabled"
+const SETTING_TOOL_POLICIES = "tools.approval"
+const SETTING_FETCH_MAX_CHARS = "tools.fetch_max_chars"
+const SETTING_SEARCH_PROVIDER = "search.provider"
+
+export const toolNames = [
+  "get_current_time",
+  "web_fetch",
+  "web_search",
+] as const
+export type ToolName = (typeof toolNames)[number]
+export const toolPolicies = ["allow", "ask", "deny"] as const
+export type ToolPolicy = (typeof toolPolicies)[number]
+export const isToolPolicy = (value: unknown): value is ToolPolicy =>
+  toolPolicies.includes(value as ToolPolicy)
+
+/** Where `web_search` sends queries; the built-in SearXNG is not bundled yet. */
+export type SearchProvider =
+  { kind: "searxng"; url: string } | { kind: "brave" } | null
+
+/** The keyring account of the Brave Search API key (never a chat provider id). */
+export const BRAVE_KEY_ID = "search:brave"
+
+function readSearchProvider(value: unknown): SearchProvider {
+  if (typeof value !== "object" || value === null) return null
+  const { kind, url } = value as { kind?: unknown; url?: unknown }
+  if (kind === "brave") return { kind }
+  if (kind === "searxng" && typeof url === "string") return { kind, url }
+  return null
+}
+
+function readPolicies(value: unknown): Partial<Record<ToolName, ToolPolicy>> {
+  if (typeof value !== "object" || value === null) return {}
+  return Object.fromEntries(
+    Object.entries(value).filter(
+      (entry): entry is [ToolName, ToolPolicy] =>
+        (toolNames as readonly string[]).includes(entry[0]) &&
+        isToolPolicy(entry[1])
+    )
+  )
+}
+
+// Keep in step with `DEFAULT_OUTPUT_CHARS` and `OUTPUT_CHARS_RANGE` in the backend.
+export const DEFAULT_FETCH_MAX_CHARS = 12_000
+export const MIN_FETCH_MAX_CHARS = 1_000
+export const MAX_FETCH_MAX_CHARS = 200_000
+export const isFetchMaxChars = (value: unknown): value is number =>
+  Number.isInteger(value) &&
+  (value as number) >= MIN_FETCH_MAX_CHARS &&
+  (value as number) <= MAX_FETCH_MAX_CHARS
 
 const isPrice = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value) && value >= 0
@@ -59,6 +110,13 @@ interface SettingsState {
   modelPrices: Record<string, ModelPrice>
   /** The UI language; "system" follows the OS. */
   language: LanguagePreference
+  /** Whether the model is offered tools at all; off by default. */
+  toolsEnabled: boolean
+  /** Per tool; a tool without an entry asks every time. */
+  toolPolicies: Partial<Record<ToolName, ToolPolicy>>
+  /** Characters of a fetched page handed to the model. */
+  fetchMaxChars: number
+  searchProvider: SearchProvider
 }
 
 /** The single source of truth for persisted settings. Actions below update it and save. */
@@ -70,6 +128,10 @@ export const useSettingsStore = create<SettingsState>(() => ({
   lastSessionId: null,
   modelPrices: {},
   language: readStoredLanguage(),
+  toolsEnabled: false,
+  toolPolicies: {},
+  fetchMaxChars: DEFAULT_FETCH_MAX_CHARS,
+  searchProvider: null,
 }))
 
 const set = useSettingsStore.setState
@@ -107,6 +169,12 @@ export function loadSettings() {
           : DEFAULT_TIMEOUT_SECS,
         lastSessionId: str(saved[SETTING_LAST_SESSION]) || null,
         modelPrices: readPrices(saved[SETTING_MODEL_PRICES]),
+        toolsEnabled: saved[SETTING_TOOLS_ENABLED] === true,
+        toolPolicies: readPolicies(saved[SETTING_TOOL_POLICIES]),
+        fetchMaxChars: isFetchMaxChars(saved[SETTING_FETCH_MAX_CHARS])
+          ? saved[SETTING_FETCH_MAX_CHARS]
+          : DEFAULT_FETCH_MAX_CHARS,
+        searchProvider: readSearchProvider(saved[SETTING_SEARCH_PROVIDER]),
       })
       // The saved setting wins over the local copy the first render used.
       const language = saved[SETTING_LANGUAGE]
@@ -169,4 +237,32 @@ export function setLanguage(language: LanguagePreference) {
   set({ language })
   applyLanguage(language)
   settingsWriter.set(SETTING_LANGUAGE, language)
+}
+
+export function setToolsEnabled(toolsEnabled: boolean) {
+  set({ toolsEnabled })
+  settingsWriter.set(SETTING_TOOLS_ENABLED, toolsEnabled)
+}
+
+export function setToolPolicy(tool: ToolName, policy: ToolPolicy) {
+  const toolPolicies = { ...get().toolPolicies, [tool]: policy }
+  set({ toolPolicies })
+  settingsWriter.set(SETTING_TOOL_POLICIES, toolPolicies)
+}
+
+/** Typed digit by digit, so saved once typing pauses. */
+export function setFetchMaxChars(fetchMaxChars: number) {
+  set({ fetchMaxChars })
+  settingsWriter.setDebounced(SETTING_FETCH_MAX_CHARS, fetchMaxChars)
+}
+
+/** `debounced` is for a URL typed key by key. */
+export function setSearchProvider(
+  searchProvider: SearchProvider,
+  debounced = false
+) {
+  set({ searchProvider })
+  if (debounced)
+    settingsWriter.setDebounced(SETTING_SEARCH_PROVIDER, searchProvider)
+  else settingsWriter.set(SETTING_SEARCH_PROVIDER, searchProvider)
 }

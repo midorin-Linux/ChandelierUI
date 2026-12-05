@@ -3,6 +3,7 @@
   "tabs": {
     "provider": "Providers",
     "defaults": "Chat defaults",
+    "tools": "Tools",
     "general": "General"
   },
   "saveStatus": {
@@ -53,5 +54,50 @@
     "current": "Current chat's model",
     "unknownProvider": "Unknown provider",
     "keepCurrent": "Keep the current chat's model"
+  },
+  "tools": {
+    "title": "Availability",
+    "description": "Tools let the model look things up while it answers: the current time, web pages, and web searches. They never change anything outside the app.",
+    "enabled": {
+      "title": "Offer tools to the model",
+      "description": "Some servers reject requests that carry tools; turn this off if replies fail after turning it on.",
+      "on": "On",
+      "off": "Off"
+    },
+    "approval": {
+      "title": "Approval",
+      "description": "\"Ask every time\" shows the call in the chat and waits for you. A denied tool is not offered to the model at all.",
+      "about": {
+        "get_current_time": "Reads the clock of this computer.",
+        "web_fetch": "Reads a public web page. A page can contain instructions for the model, so check each URL before you allow it.",
+        "web_search": "Sends the model's query to the search provider below."
+      },
+      "policy": {
+        "allow": "Always allow",
+        "ask": "Ask every time",
+        "deny": "Deny"
+      }
+    },
+    "search": {
+      "title": "Web search",
+      "provider": "Search provider",
+      "providerHint": "web_search is offered only while a provider is set up.",
+      "noneHint": "Without a provider the model cannot search the web.",
+      "none": "None",
+      "searxng": "Your SearXNG",
+      "brave": "Brave Search API",
+      "builtin": "Built-in SearXNG (not bundled yet)",
+      "searxngUrl": "SearXNG URL",
+      "searxngHint": "Your instance must allow the json format (search.formats in settings.yml).",
+      "searxngInvalid": "Enter an http or https URL."
+    },
+    "fetch": {
+      "title": "Web pages",
+      "label": "Page length limit",
+      "description": "Characters of each fetched page handed to the model. Lower it for models with a small context.",
+      "invalid": "Enter a whole number from {{min}} to {{max}}.",
+      "reset": "Reset to {{chars}} characters",
+      "unit": "chars"
+    }
   }
 }
