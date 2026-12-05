@@ -74,3 +74,16 @@ states what the app does and does not do.
 - It does not log in, submit forms, or send cookies to the sites it fetches.
 - It does not send your searches or fetched pages to any server run by this
   project.
+
+### What it cannot prevent
+
+- **Instructions hidden in web content.** Fetched pages and search results go
+  to the model as they are, and a page can contain text written to steer the
+  model (prompt injection). Such text can make the model call `web_fetch` with
+  a URL that carries parts of your conversation in its path or query, which
+  sends them to that site. The app cannot tell such a request from a normal one.
+- **What this means for approval.** When you are asked about a `web_fetch`
+  call, read the whole URL before you allow it. "Allow for this session" and
+  the "always allow" policy skip that check for every later call of the tool
+  in the session, including calls a fetched page asked for. Keep them for
+  conversations that hold nothing you would not post publicly.
