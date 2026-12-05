@@ -52,7 +52,9 @@
     "providerSettings": "プロバイダー設定",
     "noResponse": "まだ応答がありません。",
     "noResponseNeedsModel": "まだ応答がありません。プロバイダー設定を開いてモデルを選択してください。",
-    "cannotSend": "送信できません: {{status}} プロバイダー設定を開き、Enter または更新で URL を確定してから、モデルを選択してください。"
+    "cannotSend": "送信できません: {{status}} プロバイダー設定を開き、Enter または更新で URL を確定してから、モデルを選択してください。",
+    "awaitingApproval": "承認を待っています…",
+    "runningTool": "ツールを実行中…"
   },
   "conversation": {
     "label": "会話",
@@ -80,5 +82,26 @@
     "placeholder": "[画像]",
     "placeholderWithAlt": "[画像: {{alt}}]",
     "loadFrom": "{{label}} · {{host}} から読み込む"
+  },
+  "tools": {
+    "stepLimit": "モデルがツールを呼び続けたため、16 回のモデル呼び出しで停止しました。",
+    "interrupted": "モデルが回答する前に応答が止まりました。",
+    "name": {
+      "get_current_time": "現在時刻",
+      "web_fetch": "Web ページを読む",
+      "web_search": "Web 検索"
+    },
+    "running": "実行中",
+    "failed": "失敗",
+    "cutShort": "未完了",
+    "arguments": "引数",
+    "result": "結果",
+    "noResult": "結果はありません。",
+    "approvalTitle": "{{tool}} を許可しますか？",
+    "approvalUrlHint": "URL 全体を確認してください。モデルが読んだページが、このチャットの内容を別のサイトへ送らせることがあります。",
+    "allowOnce": "今回だけ許可",
+    "allowSession": "このチャットでは許可",
+    "deny": "拒否",
+    "earlierText": "ツール呼び出しの前"
   }
 }

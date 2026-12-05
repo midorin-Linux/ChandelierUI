@@ -1,11 +1,12 @@
 import { useMemo } from "react"
 import { create, useStore } from "zustand"
 import {
+  agentChat,
   ApiError,
   cancelChat,
-  chatCompletion,
   deleteApiKey,
   exportFile,
+  respondApproval,
   storage,
 } from "@/src/lib/api"
 import { i18n, useTranslation } from "@/src/i18n"
@@ -26,6 +27,7 @@ import {
 import { retryHead } from "@/src/lib/retry"
 import { createSessionStore, type SessionState } from "@/src/lib/sessionStore"
 import { pathToRoot } from "@/src/lib/sessionTree"
+import { historyMessages, splitRun } from "@/src/lib/toolSteps"
 import { errorMessage } from "@/src/lib/utils"
 import { forgetModels, loadModels, useModelsStore } from "@/src/stores/models"
 import {
@@ -35,9 +37,10 @@ import {
   setPresets,
   useSettingsStore,
 } from "@/src/stores/settings"
-import type { MeasuredCompletion } from "@/src/types/analysis"
 import type { ErrorKind } from "@/src/types/error"
 import type {
+  AgentRun,
+  ApprovalDecision,
   ProviderChatRequest,
   ProviderPreset,
   SessionDefaults,
@@ -65,6 +68,8 @@ interface ChatState {
   sending: boolean
   /** A session is being opened, started or deleted. */
   switching: boolean
+  /** Tool calls of the running reply waiting for the user: call id -> request id. */
+  approvals: Record<string, string>
 }
 
 /** Run state of the conversation view; the conversation itself is in `session`. */
@@ -76,8 +81,16 @@ export const useChatStore = create<ChatState>(() => ({
   errorCause: null,
   sending: false,
   switching: false,
+  approvals: {},
 }))
 
+/** Drops the approval request of tool call `callId`: answered, or its call ended. */
+const forgetApproval = (callId: string) =>
+  useChatStore.setState((s) => {
+    const approvals = { ...s.approvals }
+    delete approvals[callId]
+    return { approvals }
+  })
 const setError = (error: string | null, errorSessionId: string | null = null) =>
   useChatStore.setState({ error, errorSessionId, errorCause: null })
 const dispatchStream = (event: Parameters<typeof completionStream>[1]) =>
@@ -245,7 +258,7 @@ export function buildPayload(
         ...(data.system_prompt.trim()
           ? [{ role: "system" as const, content: data.system_prompt }]
           : []),
-        ...history.map(({ role, content }) => ({ role, content })),
+        ...historyMessages(history),
       ],
     },
   }
@@ -282,38 +295,85 @@ async function requestCompletion(
   const contextLength =
     context.models.find((model) => model.id === context.selectedModel)
       ?.context_length ?? null
-  let result: MeasuredCompletion
+  let run: Pick<AgentRun, "completions"> | null = null
   let reply: MessageNode | null = null
-  // Thinking time: first reasoning delta to first content delta (or the end).
+  // When each model call began: the first with the request, later ones with
+  // the first delta after a tool result.
+  const callStarts = [startedAt]
+  let nextCallPending = false
+  // Thinking time of the final reply: its first reasoning delta to its first
+  // content delta (or the end). A tool call starts the measurement over.
   let thinkingFrom: number | null = null
   let thinkingTo: number | null = null
   try {
-    result = await chatCompletion(requestPayload, (delta) => {
-      const now = performance.now()
-      if (delta.reasoning && thinkingFrom === null) thinkingFrom = now
-      // Thinking ends with the first content: its time is shown right away.
-      let reasoningMs: number | undefined
-      if (delta.content && thinkingTo === null) {
-        thinkingTo = now
-        if (thinkingFrom !== null)
-          reasoningMs = Math.round(Math.max(now - thinkingFrom, 0))
+    const result = await agentChat(sessionId, requestPayload, (event) => {
+      switch (event.type) {
+        case "delta": {
+          if (nextCallPending) {
+            callStarts.push(new Date().toISOString())
+            nextCallPending = false
+          }
+          const now = performance.now()
+          if (event.reasoning && thinkingFrom === null) thinkingFrom = now
+          // Thinking ends with the first content: its time is shown right away.
+          let reasoningMs: number | undefined
+          if (event.content && thinkingTo === null) {
+            thinkingTo = now
+            if (thinkingFrom !== null)
+              reasoningMs = Math.round(Math.max(now - thinkingFrom, 0))
+          }
+          const delta = { content: event.content, reasoning: event.reasoning }
+          dispatchStream({ type: "delta", attemptId: id, delta, reasoningMs })
+          break
+        }
+        case "toolCall": {
+          thinkingFrom = thinkingTo = null
+          const call = {
+            id: event.id,
+            name: event.name,
+            arguments: event.arguments,
+          }
+          dispatchStream({ type: "toolCall", attemptId: id, call })
+          break
+        }
+        case "approvalRequest":
+          useChatStore.setState((s) => ({
+            approvals: { ...s.approvals, [event.call.id]: event.request_id },
+          }))
+          break
+        case "toolResult":
+          forgetApproval(event.id)
+          nextCallPending = true
+          dispatchStream({
+            type: "toolResult",
+            attemptId: id,
+            id: event.id,
+            content: event.content,
+          })
+          break
       }
-      dispatchStream({ type: "delta", attemptId: id, delta, reasoningMs })
     })
-    if (result.error)
+    run = result
+    const last = result.completions[result.completions.length - 1]
+    const done = splitRun(result.messages)
+    if (last?.error)
       fail(
-        result.error,
-        result.error_kind,
-        result.metrics.http_status,
-        result.error_detail
+        last.error,
+        last.error_kind,
+        last.metrics.http_status,
+        last.error_detail
       )
-    else if (result.message) {
+    else if (result.step_limit_reached)
+      fail(i18n.t("chat:tools.stepLimit"), null)
+    else if (!done) fail(i18n.t("chat:tools.interrupted"), "cancelled")
+    else {
       reply = {
         id: crypto.randomUUID(),
         parent_id: headId,
         role: "assistant",
-        content: result.message.content,
-        reasoning: result.message.reasoning,
+        content: done.reply.content,
+        reasoning: done.reply.reasoning,
+        ...(done.steps.length > 0 && { tool_steps: done.steps }),
         ...(thinkingFrom !== null && {
           reasoning_ms: Math.round(
             Math.max((thinkingTo ?? performance.now()) - thinkingFrom, 0)
@@ -325,14 +385,19 @@ async function requestCompletion(
   } catch (cause) {
     const message = errorMessage(cause)
     fail(message, cause instanceof ApiError ? cause.kind : null)
-    result = {
-      message: null,
-      error: message,
-      error_kind: cause instanceof ApiError ? cause.kind : null,
-      error_detail: null,
-      metrics: emptyMetrics(performance.now() - started),
+    run = {
+      completions: [
+        {
+          message: null,
+          error: message,
+          error_kind: cause instanceof ApiError ? cause.kind : null,
+          error_detail: null,
+          metrics: emptyMetrics(performance.now() - started),
+        },
+      ],
     }
   } finally {
+    useChatStore.setState({ approvals: {} })
     dispatchStream({
       type: "finish",
       attemptId: id,
@@ -341,24 +406,35 @@ async function requestCompletion(
   }
   // Same tick as `finish`, so the partial message is replaced without a gap.
   if (reply) await session.commit(sessionId, reply)
-  await session.recordAttempt(sessionId, {
-    version: 1,
-    id,
-    started_at: startedAt,
-    retry,
-    request: toAttemptRequest(requestPayload, settings.system_prompt, headId),
-    context_length: contextLength,
-    ...(reply && {
-      visible_chars:
-        [...reply.content].length + [...(reply.reasoning ?? "")].length,
-    }),
-    result: {
-      error: result.error,
-      error_kind: result.error_kind,
-      error_detail: result.error_detail,
-      metrics: result.metrics,
-    },
-  })
+  // One attempt per model call; only the first is the retry, only the last has the reply.
+  const request = toAttemptRequest(
+    requestPayload,
+    settings.system_prompt,
+    headId
+  )
+  const { completions } = run
+  for (const [index, result] of completions.entries()) {
+    const last = index === completions.length - 1
+    await session.recordAttempt(sessionId, {
+      version: 1,
+      id: index === 0 ? id : session.nextAttemptId(),
+      started_at: callStarts[index] ?? callStarts[callStarts.length - 1],
+      retry: retry && index === 0,
+      request,
+      context_length: contextLength,
+      ...(last &&
+        reply && {
+          visible_chars:
+            [...reply.content].length + [...(reply.reasoning ?? "")].length,
+        }),
+      result: {
+        error: result.error,
+        error_kind: result.error_kind,
+        error_detail: result.error_detail,
+        metrics: result.metrics,
+      },
+    })
+  }
 }
 
 const isBusy = () => {
@@ -505,6 +581,24 @@ export async function cancelCompletion() {
     setError(errorMessage(cause))
   }
 }
+
+/** Answers the approval request of tool call `callId` in the running reply. */
+export async function answerApproval(
+  callId: string,
+  decision: ApprovalDecision
+) {
+  const requestId = useChatStore.getState().approvals[callId]
+  if (!requestId) return
+  forgetApproval(callId)
+  try {
+    await respondApproval(requestId, decision)
+  } catch (cause) {
+    setError(errorMessage(cause))
+  }
+}
+
+/** The approval request id of each tool call waiting for the user, by call id. */
+export const useApprovals = () => useChatStore((s) => s.approvals)
 
 /** Allowed while a reply streams: it keeps going and is saved to its own session. */
 function switchSession(action: () => Promise<void>) {
